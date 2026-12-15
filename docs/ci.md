@@ -6,7 +6,7 @@ Same pipeline as invenio-infra, without the image build and the coding-agent wor
 |---|---|---|
 | `terraform.yml` | every PR and push to `main` | `fmt`, `validate` (no backend), `tflint`. No GCP access. |
 | `terraform-plan.yml` | PRs touching `envs/` or `modules/` | `terraform plan` of both stacks against real state, in the job summary. Waits for a reviewer (`terraform-plan-pr` environment): plan reads state, and state holds the DB password. |
-| `deploy.yml` | push to `main` touching `envs/` or `modules/`, or by hand | Plans both stacks, then waits for a reviewer (`production`) and applies. |
+| `deploy.yml` | push to `main` touching `envs/` or `modules/`, or by hand | Plans both stacks, then waits for a reviewer (`production`) and applies. When the platform changes, the app is planned and applied after the platform apply instead, so the reviewed summary shows only the platform plan. |
 
 GitHub reaches GCP through Workload Identity Federation (`bootstrap/github_ci.tf`), no keys.
 The gitignored `terraform.tfvars` files live in Secret Manager as `dspace-tfvars-platform` and
@@ -52,3 +52,4 @@ scripts/ci_tfvars.sh push app
 - The apply job re-plans rather than applying the reviewed plan file (a saved plan would carry
   secrets into a workflow artifact).
 - `bootstrap/` is never planned or applied by CI.
+- `ci-plan` reads only secrets named `dspace-*`. Keep that prefix for any new secret CI must read.

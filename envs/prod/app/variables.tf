@@ -47,7 +47,7 @@ variable "assetstore_size" {
 }
 
 variable "solr_size" {
-  description = "Persistent disk for the Solr indexes."
+  description = "Initial size of the Solr disk. Only read when the StatefulSet is created: changing it later would replace the StatefulSet. To grow the disk, raise the claim data-dspace-solr-0 with kubectl (the storage class allows expansion) and leave this value alone."
   type        = string
   default     = "20Gi"
 }

@@ -21,9 +21,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # setup-terraform has no version-file input; read the pin ourselves.
+      - name: Terraform version
+        id: tfver
+        run: echo "version=$(cat .terraform-version)" >> "$GITHUB_OUTPUT"
+
       - uses: hashicorp/setup-terraform@v3
         with:
-          terraform_version_file: .terraform-version
+          terraform_version: ${{ steps.tfver.outputs.version }}
 
       - name: fmt
         run: terraform fmt -check -recursive -diff

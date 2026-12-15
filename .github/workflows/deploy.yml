@@ -6,6 +6,9 @@ name: deploy
 #   deploy  (environment production, ci-deploy)    waits for a reviewer, then applies the
 #                                                  stacks whose plan had changes, platform first
 #
+# When the platform changes, the app is not planned in "plan" (it reads platform outputs,
+# which are about to change); the deploy job plans and applies it after the platform.
+#
 # DSpace runs the upstream images, so there is no image build: a DSpace upgrade is a change
 # to the image variables in envs/prod/app.
 
@@ -55,15 +58,26 @@ jobs:
         working-directory: envs/prod/platform
         run: ../../../scripts/ci_plan.sh platform
 
+      # The app reads platform outputs, so its plan against today's platform state would be
+      # wrong (or fail) when the platform is about to change. Plan it only when it is not;
+      # otherwise the deploy job applies platform first and the app after it.
       - uses: ./.github/actions/terraform-gcp
+        if: steps.platform.outputs.changed == 'false'
         with:
           stack: app
           service_account: ${{ vars.GCP_PLAN_SERVICE_ACCOUNT }}
 
       - name: plan app
         id: app
+        if: steps.platform.outputs.changed == 'false'
         working-directory: envs/prod/app
         run: ../../../scripts/ci_plan.sh app
+
+      - name: app plan deferred
+        if: steps.platform.outputs.changed == 'true'
+        run: |
+          echo "### terraform plan: \`app\`" >> "$GITHUB_STEP_SUMMARY"
+          echo "Not planned: the platform changes first. The deploy job applies platform, then plans and applies app in its log." >> "$GITHUB_STEP_SUMMARY"
 
   deploy:
     needs: plan

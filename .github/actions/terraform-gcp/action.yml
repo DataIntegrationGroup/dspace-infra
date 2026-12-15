@@ -35,9 +35,15 @@ runs:
 
     - uses: google-github-actions/setup-gcloud@v2
 
+    # setup-terraform has no version-file input; read the pin ourselves.
+    - name: Terraform version
+      id: tfver
+      shell: bash
+      run: echo "version=$(cat .terraform-version)" >> "$GITHUB_OUTPUT"
+
     - uses: hashicorp/setup-terraform@v3
       with:
-        terraform_version_file: .terraform-version
+        terraform_version: ${{ steps.tfver.outputs.version }}
         terraform_wrapper: false
 
     - name: terraform.tfvars from Secret Manager

@@ -122,7 +122,12 @@ resource "kubernetes_stateful_set_v1" "solr" {
           # release's configsets over the cores (so a new image brings its schema), then run
           # Solr as the solr user. Root is needed only to fix ownership of the volume.
           working_dir = "/var/solr/data"
-          command     = ["/bin/bash", "-c"]
+
+          # The image ends with USER solr; docker-compose overrides it with user: root.
+          security_context {
+            run_as_user = 0
+          }
+          command = ["/bin/bash", "-c"]
           args = [<<-EOT
             set -e
             init-var-solr

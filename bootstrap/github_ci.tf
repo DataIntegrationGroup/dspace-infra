@@ -16,27 +16,29 @@
 locals {
   ci_enabled = var.github_repository != null
 
-  # Plan reads state and the tfvars secrets, and state holds the DB password,
-  # so ci-plan is a secret reader in practice. That is why a PR plan needs a reviewer.
+  # Plan reads state and the tfvars secrets, and state holds the DB password, so ci-plan is a
+  # secret reader in practice. That is why a PR plan needs a reviewer. Secret access itself
+  # is limited to this repository's secrets (ci_plan_secrets below), not the whole project.
   ci_plan_roles = [
     "roles/viewer",
-    "roles/iam.securityReviewer",
-    "roles/secretmanager.secretAccessor",
     "roles/container.viewer",
   ]
 
-  # Enough to apply both stacks. projectIamAdmin
-  # makes this owner-equivalent; the production environment's reviewers are the control.
+  # Enough to apply both stacks, which manage no IAM, service accounts or buckets: no IAM
+  # admin roles, so ci-deploy cannot grant itself more. serviceAccountUser is for GKE, whose
+  # nodes run as the Compute Engine default service account. secretmanager.admin creates
+  # the DB password secret. The production environment's reviewers are the control.
   ci_deploy_roles = [
     "roles/editor",
-    "roles/resourcemanager.projectIamAdmin",
-    "roles/iam.serviceAccountAdmin",
     "roles/iam.serviceAccountUser",
     "roles/secretmanager.admin",
     "roles/container.admin",
-    "roles/storage.admin",
     "roles/servicenetworking.networksAdmin",
   ]
+
+  # Every secret this repository creates starts with "dspace-": the tfvars secrets below and
+  # the platform stack's DB password (<name>-db-password, name defaults to dspace-prod).
+  ci_secret_prefix = "dspace-"
 
   ci_envs = {
     "terraform-plan-pr" = "plan"
@@ -108,6 +110,24 @@ resource "google_project_iam_member" "ci_plan" {
   project = var.project_id
   role    = each.value
   member  = "serviceAccount:${google_service_account.ci["plan"].email}"
+}
+
+# PR-controlled Terraform runs as ci-plan, so it may read only this repository's secrets.
+resource "google_project_iam_member" "ci_plan_secrets" {
+  count = local.ci_enabled ? 1 : 0
+
+  project = var.project_id
+  role    = "roles/secretmanager.secretAccessor"
+  member  = "serviceAccount:${google_service_account.ci["plan"].email}"
+
+  condition {
+    title      = "dspace-secrets-only"
+    expression = "resource.name.startsWith(\"projects/${data.google_project.this.number}/secrets/${local.ci_secret_prefix}\")"
+  }
+}
+
+data "google_project" "this" {
+  project_id = var.project_id
 }
 
 # container.viewer cannot read Kubernetes Secrets, and the app stack's plan refreshes some
