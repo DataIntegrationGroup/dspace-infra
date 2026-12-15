@@ -1,0 +1,90 @@
+variable "state_bucket" {
+  description = "Terraform state bucket (same one passed via backend.hcl)."
+  type        = string
+}
+
+variable "namespace" {
+  type    = string
+  default = "dspace"
+}
+
+# Upstream images from Docker Hub (https://hub.docker.com/u/dspace). Keep the backend and
+# Solr tags on the same release: Solr's cores ship with the backend's schema.
+variable "backend_image" {
+  description = "DSpace REST API (backend) image."
+  type        = string
+  default     = "docker.io/dspace/dspace:dspace-10.2"
+}
+
+variable "solr_image" {
+  description = "DSpace Solr image (cores and schema for this DSpace release)."
+  type        = string
+  default     = "docker.io/dspace/dspace-solr:dspace-10.2"
+}
+
+variable "frontend_image" {
+  description = "DSpace Angular UI image. Use a -dist tag (production build)."
+  type        = string
+  default     = "docker.io/dspace/dspace-angular:dspace-10.1-dist"
+}
+
+variable "site_name" {
+  description = "Repository name shown in the UI, e-mails and OAI-PMH (dspace.name)."
+  type        = string
+  default     = "NMBGMR Publications"
+}
+
+variable "admin_email" {
+  description = "Site administrator address (mail.admin), shown to OAI-PMH harvesters and used for system mail."
+  type        = string
+  default     = "data-services-nmbg@nmt.edu"
+}
+
+variable "assetstore_size" {
+  description = "Persistent disk for uploaded files (the assetstore). GeoInfo's archive is about 146 GB; the disk can grow later but never shrink."
+  type        = string
+  default     = "250Gi"
+}
+
+variable "solr_size" {
+  description = "Persistent disk for the Solr indexes."
+  type        = string
+  default     = "20Gi"
+}
+
+variable "backend_resources" {
+  description = "CPU and memory for the backend pod (Autopilot bills requests; limits are set equal)."
+  type = object({
+    cpu    = string
+    memory = string
+  })
+  default = { cpu = "1", memory = "3Gi" }
+}
+
+variable "backend_java_heap" {
+  description = "Java heap for the backend. Leave about 1 GiB of the pod's memory for everything else."
+  type        = string
+  default     = "2g"
+}
+
+variable "frontend_resources" {
+  type = object({
+    cpu    = string
+    memory = string
+  })
+  default = { cpu = "500m", memory = "1Gi" }
+}
+
+variable "solr_resources" {
+  type = object({
+    cpu    = string
+    memory = string
+  })
+  default = { cpu = "500m", memory = "2Gi" }
+}
+
+variable "upload_timeout_sec" {
+  description = "Load balancer timeout for the REST API. Uploads of large GIS packages through the UI need more than the default 30 s."
+  type        = number
+  default     = 900
+}

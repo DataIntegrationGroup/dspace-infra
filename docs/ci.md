@@ -1,0 +1,54 @@
+# CI and deploys
+
+Same pipeline as invenio-infra, without the image build and the coding-agent workflows.
+
+| Workflow | When | What |
+|---|---|---|
+| `terraform.yml` | every PR and push to `main` | `fmt`, `validate` (no backend), `tflint`. No GCP access. |
+| `terraform-plan.yml` | PRs touching `envs/` or `modules/` | `terraform plan` of both stacks against real state, in the job summary. Waits for a reviewer (`terraform-plan-pr` environment): plan reads state, and state holds the DB password. |
+| `deploy.yml` | push to `main` touching `envs/` or `modules/`, or by hand | Plans both stacks, then waits for a reviewer (`production`) and applies. |
+
+GitHub reaches GCP through Workload Identity Federation (`bootstrap/github_ci.tf`), no keys.
+The gitignored `terraform.tfvars` files live in Secret Manager as `dspace-tfvars-platform` and
+`dspace-tfvars-app`; `scripts/ci_tfvars.sh` moves them.
+
+## One-time setup
+
+### 1. GCP (a project owner, locally)
+
+```bash
+cd bootstrap
+# terraform.tfvars: add  github_repository = "DataIntegrationGroup/dspace-infra"
+terraform apply
+terraform output github_actions_variables
+```
+
+Turn on the GKE control plane's DNS endpoint so GitHub-hosted runners (no fixed IP) can reach
+the cluster:
+
+```bash
+# envs/prod/platform/terraform.tfvars:  gke_dns_endpoint = true
+cd envs/prod/platform && terraform apply
+```
+
+Upload the tfvars CI should use:
+
+```bash
+scripts/ci_tfvars.sh push platform
+scripts/ci_tfvars.sh push app
+```
+
+### 2. GitHub (a repository admin)
+
+- **Variables** (Settings → Secrets and variables → Actions → Variables): the five values from
+  `github_actions_variables`. Until they are set, the plan and deploy workflows skip.
+- **Environments**: `terraform-plan-pr` (required reviewers), `terraform-plan` (branch `main`
+  only), `production` (required reviewers, branch `main` only).
+- **Branch protection on `main`**: require a PR, one review, and the `validate` and `tflint`
+  checks.
+
+## Known limits
+
+- The apply job re-plans rather than applying the reviewed plan file (a saved plan would carry
+  secrets into a workflow artifact).
+- `bootstrap/` is never planned or applied by CI.

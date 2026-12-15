@@ -1,0 +1,102 @@
+name: deploy
+
+# main -> production. docs/ci.md
+#
+#   plan    (environment terraform-plan, ci-plan)  plan both stacks, show them in the summary
+#   deploy  (environment production, ci-deploy)    waits for a reviewer, then applies the
+#                                                  stacks whose plan had changes, platform first
+#
+# DSpace runs the upstream images, so there is no image build: a DSpace upgrade is a change
+# to the image variables in envs/prod/app.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - envs/**
+      - modules/**
+      - .github/workflows/deploy.yml
+      - .github/actions/terraform-gcp/**
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+# Never two deploys at once, and never cancel one half-way through an apply.
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+env:
+  GCP_WORKLOAD_IDENTITY_PROVIDER: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+  TF_STATE_BUCKET: ${{ vars.TF_STATE_BUCKET }}
+  GCP_PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
+
+jobs:
+  plan:
+    if: vars.GCP_WORKLOAD_IDENTITY_PROVIDER != ''
+    runs-on: ubuntu-latest
+    environment: terraform-plan
+    timeout-minutes: 30
+    outputs:
+      platform: ${{ steps.platform.outputs.changed }}
+      app: ${{ steps.app.outputs.changed }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: ./.github/actions/terraform-gcp
+        with:
+          stack: platform
+          service_account: ${{ vars.GCP_PLAN_SERVICE_ACCOUNT }}
+
+      - name: plan platform
+        id: platform
+        working-directory: envs/prod/platform
+        run: ../../../scripts/ci_plan.sh platform
+
+      - uses: ./.github/actions/terraform-gcp
+        with:
+          stack: app
+          service_account: ${{ vars.GCP_PLAN_SERVICE_ACCOUNT }}
+
+      - name: plan app
+        id: app
+        working-directory: envs/prod/app
+        run: ../../../scripts/ci_plan.sh app
+
+  deploy:
+    needs: plan
+    if: needs.plan.outputs.platform == 'true' || needs.plan.outputs.app == 'true'
+    runs-on: ubuntu-latest
+    environment:
+      name: production
+      url: ${{ steps.url.outputs.url }}
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: ./.github/actions/terraform-gcp
+        with:
+          stack: platform
+          service_account: ${{ vars.GCP_DEPLOY_SERVICE_ACCOUNT }}
+
+      - name: apply platform
+        if: needs.plan.outputs.platform == 'true'
+        working-directory: envs/prod/platform
+        run: terraform apply -input=false -auto-approve
+
+      - uses: ./.github/actions/terraform-gcp
+        with:
+          stack: app
+          service_account: ${{ vars.GCP_DEPLOY_SERVICE_ACCOUNT }}
+
+      # Always applied after a platform change too: the app reads platform outputs.
+      - name: apply app
+        working-directory: envs/prod/app
+        run: terraform apply -input=false -auto-approve
+
+      - name: site URL
+        id: url
+        working-directory: envs/prod/app
+        run: echo "url=$(terraform output -raw url)" >> "$GITHUB_OUTPUT"
