@@ -74,9 +74,15 @@ variable "backend_ephemeral_storage" {
 }
 
 variable "max_upload_size" {
-  description = "Largest file (and request) the REST API accepts, in Spring's format (e.g. 2GB)."
+  description = "Largest file the REST API accepts, in Spring's format (e.g. 2GB)."
   type        = string
   default     = "2GB"
+}
+
+variable "max_request_size" {
+  description = "Largest whole upload request, in Spring's format. Keep it somewhat above max_upload_size for the multipart overhead."
+  type        = string
+  default     = "2100MB"
 }
 
 variable "oai_import_schedule" {

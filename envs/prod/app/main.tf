@@ -34,9 +34,10 @@ locals {
     # read the client's address from X-Forwarded-For, for statistics and IP-based access.
     proxies__P__trusted__P__ipranges = "35.191.0.0/16,130.211.0.0/22,${local.platform.pods_cidr}"
     LOGGING_CONFIG                   = "/dspace/config/log4j2-container.xml"
-    # Spring caps uploads at 512 MB by default; GIS packages are larger.
+    # Spring caps uploads at 512 MB by default; GIS packages are larger. The request cap
+    # needs headroom over the file cap for the multipart headers and form fields.
     SPRING_SERVLET_MULTIPART_MAXFILESIZE    = var.max_upload_size
-    SPRING_SERVLET_MULTIPART_MAXREQUESTSIZE = var.max_upload_size
+    SPRING_SERVLET_MULTIPART_MAXREQUESTSIZE = var.max_request_size
     # The image starts with "java -jar", which reads JDK_JAVA_OPTIONS (not JAVA_OPTS).
     JDK_JAVA_OPTIONS = "-Xmx${var.backend_java_heap}"
   }

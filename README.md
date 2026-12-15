@@ -107,6 +107,12 @@ destroy succeeded:
 (cd envs/prod/app && terraform destroy) && (cd envs/prod/platform && terraform destroy)
 ```
 
+Only destroy the platform of a test deploy (`deletion_protection = false`). With deletion
+protection on, `terraform destroy` still removes the database password and its secret from
+state and Secret Manager (and abandons the database and user) before it stops at the
+protected instance, leaving a deployment that a plain apply can't put back. In production,
+never run it.
+
 The `dspace-retain` disks survive the destroy; delete them in Compute Engine → Disks when
 you're sure.
 
