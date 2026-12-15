@@ -91,8 +91,8 @@ resource "kubernetes_manifest" "route_http_redirect" {
 # answers that cheaply, so point each at a path that does.
 locals {
   health_checks = {
-    (kubernetes_service_v1.backend.metadata[0].name)  = "/server/api"
-    (kubernetes_service_v1.frontend.metadata[0].name) = "/robots.txt"
+    (kubernetes_service_v1.backend.metadata[0].name)  = { path = "/server/api", port = 8080 }
+    (kubernetes_service_v1.frontend.metadata[0].name) = { path = "/robots.txt", port = 4000 }
   }
 }
 
@@ -111,7 +111,9 @@ resource "kubernetes_manifest" "healthcheck" {
         config = {
           type = "HTTP"
           httpHealthCheck = {
-            requestPath = each.value
+            requestPath       = each.value.path
+            portSpecification = "USE_FIXED_PORT"
+            port              = each.value.port
           }
         }
       }

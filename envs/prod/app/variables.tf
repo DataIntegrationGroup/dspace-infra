@@ -67,6 +67,24 @@ variable "backend_java_heap" {
   default     = "2g"
 }
 
+variable "backend_ephemeral_storage" {
+  description = "Container disk for the backend, where uploads are buffered. At least twice the largest upload. Autopilot allows up to 10Gi."
+  type        = string
+  default     = "10Gi"
+}
+
+variable "max_upload_size" {
+  description = "Largest file (and request) the REST API accepts, in Spring's format (e.g. 2GB)."
+  type        = string
+  default     = "2GB"
+}
+
+variable "oai_import_schedule" {
+  description = "Cron schedule (UTC) for `dspace oai import`, which copies new and changed items into the OAI-PMH index."
+  type        = string
+  default     = "15 * * * *"
+}
+
 variable "frontend_resources" {
   type = object({
     cpu    = string

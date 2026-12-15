@@ -43,3 +43,17 @@ resource "google_storage_bucket" "tfstate" {
     }
   }
 }
+
+data "google_project" "this" {
+  project_id = var.project_id
+}
+
+# Nodes log and report metrics as the Compute Engine default service account. Projects where
+# an organization policy stops Google's automatic grants to default accounts need this.
+resource "google_project_iam_member" "gke_node_sa" {
+  project = var.project_id
+  role    = "roles/container.defaultNodeServiceAccount"
+  member  = "serviceAccount:${data.google_project.this.number}-compute@developer.gserviceaccount.com"
+
+  depends_on = [google_project_service.this]
+}

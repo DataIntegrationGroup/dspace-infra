@@ -13,7 +13,8 @@ image to build and no Helm chart.
 | Component | Runs on |
 |---|---|
 | Angular UI (`dspace/dspace-angular`, server-side rendered) | GKE Autopilot, 1 pod |
-| REST API, OAI-PMH (`dspace/dspace`) | GKE Autopilot, 1 pod; DB migrations run in an init container on every start |
+| REST API, OAI-PMH (`dspace/dspace`) | GKE Autopilot, 1 pod; DB migrations run in an init container on every start. Uploads up to 2 GB |
+| OAI-PMH index refresh | Kubernetes CronJob, `dspace oai import` hourly |
 | Solr (`dspace/dspace-solr`) | GKE Autopilot StatefulSet, 1 pod, persistent disk |
 | PostgreSQL | Cloud SQL for PostgreSQL 16, private IP, point-in-time recovery |
 | Uploaded files (assetstore) | Persistent disk (`pd-balanced`, 250 GiB by default) mounted in the backend |
@@ -99,11 +100,11 @@ kubectl -n dspace exec -it deploy/dspace-backend -c dspace -- \
 It prompts for a password. Then log in at the site URL and create the top-level community
 and collections (for example one collection per GeoInfo series).
 
-Tear down (stop the bill):
+Tear down (stop the bill), from the repository root. The platform goes only if the app
+destroy succeeded:
 
 ```bash
-cd envs/prod/app && terraform destroy
-cd ../platform && terraform destroy
+(cd envs/prod/app && terraform destroy) && (cd envs/prod/platform && terraform destroy)
 ```
 
 The `dspace-retain` disks survive the destroy; delete them in Compute Engine → Disks when
@@ -131,6 +132,13 @@ billing report after the first month.
 - Loading GeoInfo's publications. DSpace imports in bulk from Simple Archive Format
   (`dspace import`) or CSV (batch metadata editing); the cleanup rules in invenio-infra's
   GeoInfo importer apply here too.
+- Outgoing mail. `mail.admin` is set, but no SMTP server is, so password resets,
+  registration and submission notices aren't delivered. Set `mail.server` and friends
+  (credentials through Secret Manager) once there's a relay to use.
+- Scheduled tasks other than the OAI import: `filter-media` (thumbnails and full-text
+  extraction for search), subscription e-mails and `cleanup`. `filter-media` needs the
+  assetstore disk, so it has to run in the backend pod (for example `kubectl exec`) until
+  files move to object storage.
 - Login through Authentik (DSpace supports OpenID Connect).
 - DOI registration with DataCite (DSpace has a DataCite DOI provider).
 - Bot defense: Cloud Armor, rate limits and budget alerts, as in section 9 of the invenio-infra

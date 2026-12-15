@@ -24,16 +24,18 @@ locals {
     "roles/container.viewer",
   ]
 
-  # Enough to apply both stacks, which manage no IAM, service accounts or buckets: no IAM
-  # admin roles, so ci-deploy cannot grant itself more. serviceAccountUser is for GKE, whose
-  # nodes run as the Compute Engine default service account. secretmanager.admin creates
-  # the DB password secret. The production environment's reviewers are the control.
+  # One role per service the two stacks manage, and no IAM admin role, so ci-deploy cannot
+  # grant itself more or touch unrelated resources. The stacks manage no IAM, service
+  # accounts or buckets (state access is the bucket binding below). secretmanager.admin
+  # creates the DB password secret. The production environment's reviewers are the control.
   ci_deploy_roles = [
-    "roles/editor",
-    "roles/iam.serviceAccountUser",
+    "roles/compute.networkAdmin",            # VPC, subnet, router, NAT, PSA range, global IP
+    "roles/servicenetworking.networksAdmin", # private service access peering
+    "roles/container.admin",                 # GKE cluster and everything in it
+    "roles/cloudsql.admin",                  # Cloud SQL instance, database, user
+    "roles/certificatemanager.editor",       # certificate and certificate map
     "roles/secretmanager.admin",
-    "roles/container.admin",
-    "roles/servicenetworking.networksAdmin",
+    "roles/serviceusage.serviceUsageConsumer",
   ]
 
   # Every secret this repository creates starts with "dspace-": the tfvars secrets below and
@@ -126,19 +128,15 @@ resource "google_project_iam_member" "ci_plan_secrets" {
   }
 }
 
-data "google_project" "this" {
-  project_id = var.project_id
-}
-
-# container.viewer cannot read Kubernetes Secrets, and the app stack's plan refreshes some
-# (and Helm keeps release state in Secrets).
+# container.viewer cannot read Kubernetes Secrets, and the app stack's plan refreshes the
+# dspace-db Secret by name. get is enough; list would expose every Secret in the cluster.
 resource "google_project_iam_custom_role" "ci_plan_k8s_secrets" {
   count = local.ci_enabled ? 1 : 0
 
   project     = var.project_id
   role_id     = "ciPlanKubernetesSecrets"
   title       = "CI plan: read Kubernetes Secrets"
-  permissions = ["container.secrets.get", "container.secrets.list"]
+  permissions = ["container.secrets.get"]
 }
 
 resource "google_project_iam_member" "ci_plan_k8s_secrets" {
@@ -184,6 +182,19 @@ resource "google_secret_manager_secret" "ci_tfvars" {
   replication {
     auto {}
   }
+
+  depends_on = [google_project_service.this]
+}
+
+# GKE Autopilot nodes run as the Compute Engine default service account, and creating the
+# cluster needs actAs on it. Granted on that account only: a project-wide grant would let
+# ci-deploy act as every service account in the project.
+resource "google_service_account_iam_member" "ci_deploy_node_sa" {
+  count = local.ci_enabled ? 1 : 0
+
+  service_account_id = "projects/${var.project_id}/serviceAccounts/${data.google_project.this.number}-compute@developer.gserviceaccount.com"
+  role               = "roles/iam.serviceAccountUser"
+  member             = "serviceAccount:${google_service_account.ci["deploy"].email}"
 
   depends_on = [google_project_service.this]
 }

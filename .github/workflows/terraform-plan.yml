@@ -34,21 +34,34 @@ jobs:
     runs-on: ubuntu-latest
     environment: terraform-plan-pr
     timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      max-parallel: 1 # app reads platform state; keep the output in order
-      matrix:
-        stack: [platform, app]
     steps:
       - uses: actions/checkout@v4
 
       - uses: ./.github/actions/terraform-gcp
         with:
-          stack: ${{ matrix.stack }}
+          stack: platform
           service_account: ${{ vars.GCP_PLAN_SERVICE_ACCOUNT }}
 
-      - name: terraform plan
-        working-directory: envs/prod/${{ matrix.stack }}
-        env:
-          STACK: ${{ matrix.stack }}
-        run: ../../../scripts/ci_plan.sh "$STACK"
+      - name: plan platform
+        id: platform
+        working-directory: envs/prod/platform
+        run: ../../../scripts/ci_plan.sh platform
+
+      # The app reads platform outputs; against today's platform state its plan would be
+      # wrong (or fail) when this PR changes the platform. deploy.yml does the same.
+      - uses: ./.github/actions/terraform-gcp
+        if: steps.platform.outputs.changed == 'false'
+        with:
+          stack: app
+          service_account: ${{ vars.GCP_PLAN_SERVICE_ACCOUNT }}
+
+      - name: plan app
+        if: steps.platform.outputs.changed == 'false'
+        working-directory: envs/prod/app
+        run: ../../../scripts/ci_plan.sh app
+
+      - name: app plan deferred
+        if: steps.platform.outputs.changed == 'true'
+        run: |
+          echo "### terraform plan: \`app\`" >> "$GITHUB_STEP_SUMMARY"
+          echo "Not planned: this PR changes the platform, and the app plan depends on its outputs. On merge, the deploy applies platform first, then plans and applies app." >> "$GITHUB_STEP_SUMMARY"

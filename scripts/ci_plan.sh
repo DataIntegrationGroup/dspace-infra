@@ -4,18 +4,21 @@
 # terraform plan (e.g. -var name=value). Never takes the state lock: ci-plan can't.
 #
 # Usage (from envs/prod/<stack>):  ../../../scripts/ci_plan.sh <stack> [terraform plan args]
-set -uo pipefail
+set -euo pipefail
 
 stack=${1:?stack}; shift
 out=$(mktemp)
 
-terraform plan -input=false -lock=false -no-color -detailed-exitcode "$@" >"$out" 2>&1
-code=$?
+code=0
+terraform plan -input=false -lock=false -no-color -detailed-exitcode "$@" >"$out" 2>&1 || code=$?
 cat "$out"
 
 case $code in
   0) changed=false; headline="No changes." ;;
-  2) changed=true; headline=$(grep -E '^Plan: ' "$out" | tail -1) ;;
+  2) changed=true
+     # An outputs-only plan has no "Plan:" line.
+     headline=$(grep -E '^Plan: ' "$out" | tail -1 || true)
+     headline=${headline:-Changes to outputs only.} ;;
   *) changed=error; headline="**terraform plan failed** (exit $code)" ;;
 esac
 
@@ -33,7 +36,7 @@ if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
     echo "<details><summary>Plan output</summary>"
     echo
     echo '```'
-    sed -n '/Terraform will perform\|Terraform used the selected\|No changes\|Error:/,$p' "$out" | tail -c 900000
+    sed -n '/Terraform will perform\|Terraform used the selected\|Changes to Outputs\|No changes\|Error:/,$p' "$out" | tail -c 900000
     echo '```'
     echo "</details>"
   } >>"$GITHUB_STEP_SUMMARY"

@@ -34,6 +34,9 @@ locals {
     # read the client's address from X-Forwarded-For, for statistics and IP-based access.
     proxies__P__trusted__P__ipranges = "35.191.0.0/16,130.211.0.0/22,${local.platform.pods_cidr}"
     LOGGING_CONFIG                   = "/dspace/config/log4j2-container.xml"
+    # Spring caps uploads at 512 MB by default; GIS packages are larger.
+    SPRING_SERVLET_MULTIPART_MAXFILESIZE    = var.max_upload_size
+    SPRING_SERVLET_MULTIPART_MAXREQUESTSIZE = var.max_upload_size
     # The image starts with "java -jar", which reads JDK_JAVA_OPTIONS (not JAVA_OPTS).
     JDK_JAVA_OPTIONS = "-Xmx${var.backend_java_heap}"
   }
@@ -246,6 +249,11 @@ resource "kubernetes_deployment_v1" "backend" {
     template {
       metadata {
         labels = merge(local.labels, { app = "dspace-backend" })
+        # Environment variables from a Secret are read at start only: restart the pod when
+        # the DB password changes.
+        annotations = {
+          "checksum/db-password" = sha256(data.google_secret_manager_secret_version.db_password.secret_data)
+        }
       }
 
       spec {
@@ -309,9 +317,12 @@ resource "kubernetes_deployment_v1" "backend" {
             container_port = 8080
           }
 
+          # Uploads are buffered on the container's disk (Tomcat's temp dir and DSpace's
+          # upload.temp.dir) before they reach the assetstore. Autopilot's default ephemeral
+          # storage is too small for a large GIS package.
           resources {
-            requests = var.backend_resources
-            limits   = var.backend_resources
+            requests = merge(var.backend_resources, { "ephemeral-storage" = var.backend_ephemeral_storage })
+            limits   = merge(var.backend_resources, { "ephemeral-storage" = var.backend_ephemeral_storage })
           }
 
           # Spring Boot takes a minute or two to start; give it up to 10 minutes.
@@ -397,6 +408,10 @@ resource "kubernetes_deployment_v1" "frontend" {
           name  = "angular"
           image = var.frontend_image
 
+          # The image starts PM2 with one worker per node CPU, not per pod CPU, and they
+          # share the pod's memory. One Node process fits the pod's budget.
+          command = ["node", "dist/server/main.js"]
+
           # The browser reaches the API at https://<hostname>/server; server-side rendering
           # uses the in-cluster address.
           env {
@@ -467,4 +482,67 @@ resource "kubernetes_deployment_v1" "frontend" {
   }
 
   depends_on = [kubernetes_deployment_v1.backend]
+}
+
+# ------------------------------------------------------------------------------- Scheduled
+
+# OAI-PMH serves from its own Solr core, which DSpace fills only when `dspace oai import`
+# runs. It reads the database and Solr, not the assetstore, so it can run in its own pod.
+resource "kubernetes_cron_job_v1" "oai_import" {
+  metadata {
+    name      = "dspace-oai-import"
+    namespace = kubernetes_namespace_v1.dspace.metadata[0].name
+    labels    = local.labels
+  }
+
+  spec {
+    schedule                      = var.oai_import_schedule
+    concurrency_policy            = "Forbid"
+    successful_jobs_history_limit = 1
+    failed_jobs_history_limit     = 3
+
+    job_template {
+      metadata {
+        labels = local.labels
+      }
+      spec {
+        backoff_limit = 1
+        template {
+          metadata {
+            labels = local.labels
+          }
+          spec {
+            restart_policy = "Never"
+            container {
+              name    = "oai-import"
+              image   = var.backend_image
+              command = ["/dspace/bin/dspace", "oai", "import"]
+
+              dynamic "env" {
+                for_each = local.backend_env
+                content {
+                  name  = env.key
+                  value = env.value
+                }
+              }
+              env {
+                name = "db__P__password"
+                value_from {
+                  secret_key_ref {
+                    name = kubernetes_secret_v1.db.metadata[0].name
+                    key  = "password"
+                  }
+                }
+              }
+
+              resources {
+                requests = var.backend_resources
+                limits   = var.backend_resources
+              }
+            }
+          }
+        }
+      }
+    }
+  }
 }

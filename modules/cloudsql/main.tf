@@ -59,6 +59,10 @@ resource "google_sql_database" "dspace" {
   project  = var.project_id
   instance = google_sql_database_instance.this.name
   name     = var.database_name
+
+  # Instance deletion_protection doesn't cover the database: keep it (and the user that owns
+  # its tables) until the instance itself is deliberately deleted.
+  deletion_policy = "ABANDON"
 }
 
 resource "random_password" "dspace" {
@@ -71,6 +75,8 @@ resource "google_sql_user" "dspace" {
   instance = google_sql_database_instance.this.name
   name     = var.user_name
   password = random_password.dspace.result
+
+  deletion_policy = "ABANDON"
 }
 
 # Source of truth for the DB password. The app stack reads it from here.
