@@ -15,3 +15,20 @@ state_bucket = "your-gcp-project-id-dspace-tfstate"
 
 # Disk for uploaded files. Can be raised later (never lowered).
 # assetstore_size = "250Gi"
+
+# Scheduled tasks in the backend pod's jobs container: filter-media (thumbnails, full text)
+# and cleanup (files of deleted bitstreams).
+# media_filter_interval_minutes = 60
+# cleanup_interval_days         = 7
+
+# Log in with Authentik (docs/authentik-login.md). Create the client secret in Secret
+# Manager first (authentik.tf). Empty issuer: e-mail/password login only.
+# authentik_issuer      = "https://auth.example.org/application/o/dspace/"
+# authentik_client_id   = "<client ID>"
+# authentik_local_login = false
+
+# Outgoing mail (mail.tf). Empty server: DSpace sends no mail, as the Invenio site.
+# mail_server             = "smtp-relay.gmail.com"
+# mail_from               = "data-services-nmbg@nmt.edu"
+# mail_username           = ""
+# mail_password_secret_id = ""

@@ -122,3 +122,88 @@ variable "upload_timeout_sec" {
   type        = number
   default     = 900
 }
+
+variable "media_filter_interval_minutes" {
+  description = "Minutes between runs of `dspace filter-media` (thumbnails and full-text extraction) in the backend pod's jobs container. New uploads get a thumbnail within this time."
+  type        = number
+  default     = 60
+  validation {
+    condition     = var.media_filter_interval_minutes >= 5
+    error_message = "media_filter_interval_minutes must be at least 5."
+  }
+}
+
+variable "cleanup_interval_days" {
+  description = "Days between runs of `dspace cleanup`, which deletes the files of deleted bitstreams from the assetstore."
+  type        = number
+  default     = 7
+}
+
+variable "jobs_resources" {
+  description = "CPU and memory for the backend pod's jobs container (filter-media, cleanup). Billed all the time on Autopilot."
+  type = object({
+    cpu    = string
+    memory = string
+  })
+  default = { cpu = "250m", memory = "1Gi" }
+}
+
+variable "jobs_java_heap" {
+  description = "Java heap for the scheduled DSpace commands. Leave about 256 MiB of jobs_resources.memory for everything else."
+  type        = string
+  default     = "768m"
+}
+
+variable "authentik_issuer" {
+  description = "\"Log in with Authentik\": the Authentik OAuth2/OpenID provider's issuer, https://<host>/application/o/<slug>/. Empty turns the Authentik login off (authentik.tf)."
+  type        = string
+  default     = ""
+}
+
+variable "authentik_client_id" {
+  description = "Client ID of the Authentik OAuth2/OpenID provider (confidential client, redirect URI https://<hostname>/server/api/authn/oidc)."
+  type        = string
+  default     = ""
+}
+
+variable "authentik_client_secret_id" {
+  description = "Secret Manager secret holding the provider's client secret (created with gcloud, see authentik.tf). Not invenio-infra's: DSpace is a separate Authentik application."
+  type        = string
+  default     = "dspace-authentik-client-secret"
+}
+
+variable "authentik_local_login" {
+  description = "Keep the e-mail/password login next to Authentik. false (default): Authentik only, no password reset. true is the way back in if Authentik is down or misconfigured."
+  type        = bool
+  default     = false
+}
+
+variable "mail_server" {
+  description = "SMTP relay for outgoing mail (mail.tf). Empty (default): DSpace sends no mail."
+  type        = string
+  default     = ""
+}
+
+variable "mail_port" {
+  description = "SMTP port. 587 turns on STARTTLS."
+  type        = number
+  default     = 587
+}
+
+variable "mail_from" {
+  description = "Sender address of DSpace's mail (mail.from.address)."
+  type        = string
+  default     = ""
+}
+
+variable "mail_username" {
+  description = "SMTP login, if the relay needs one. Its password comes from mail_password_secret_id."
+  type        = string
+  default     = ""
+}
+
+variable "mail_password_secret_id" {
+  description = "Secret Manager secret holding the SMTP password (created with gcloud, see mail.tf). Empty: no password."
+  type        = string
+  default     = ""
+}

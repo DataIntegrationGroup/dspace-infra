@@ -27,7 +27,7 @@ locals {
 
   # dspace.cfg settings as environment variables: "." is __P__ and "-" is __D__
   # (https://github.com/DSpace/DSpace/blob/main/dspace/config/config-definition.xml).
-  backend_env = {
+  backend_env = merge(local.auth_env, local.mail_env, {
     dspace__P__dir                    = "/dspace"
     dspace__P__name                   = var.site_name
     dspace__P__server__P__url         = local.backend_url
@@ -42,13 +42,16 @@ locals {
     # read the client's address from X-Forwarded-For, for statistics and IP-based access.
     proxies__P__trusted__P__ipranges = "35.191.0.0/16,130.211.0.0/22,${local.platform.pods_cidr}"
     LOGGING_CONFIG                   = "/dspace/config/log4j2-container.xml"
+    # Don't record views and downloads by crawlers (DSpace's spider lists and user agents),
+    # as Invenio drops COUNTER robots. Keeps the statistics core small under bot traffic.
+    usage__D__statistics__P__logBots = "false"
     # Spring caps uploads at 512 MB by default; GIS packages are larger. The request cap
     # needs headroom over the file cap for the multipart headers and form fields.
     SPRING_SERVLET_MULTIPART_MAXFILESIZE    = var.max_upload_size
     SPRING_SERVLET_MULTIPART_MAXREQUESTSIZE = var.max_request_size
     # The image starts with "java -jar", which reads JDK_JAVA_OPTIONS (not JAVA_OPTS).
     JDK_JAVA_OPTIONS = "-Xmx${var.backend_java_heap}"
-  }
+  })
 }
 
 resource "kubernetes_namespace_v1" "dspace" {
@@ -205,6 +208,19 @@ resource "kubernetes_stateful_set_v1" "solr" {
 
 # --------------------------------------------------------------------------------- Backend
 
+# DSpace configuration files kept in this repository (config/), mounted over or next to the
+# image's. nmbgmr-discovery.xml: the search facets (Series, County, Year, Type).
+resource "kubernetes_config_map_v1" "backend_config" {
+  metadata {
+    name      = "dspace-backend-config"
+    namespace = kubernetes_namespace_v1.dspace.metadata[0].name
+    labels    = local.labels
+  }
+  data = {
+    "nmbgmr-discovery.xml" = file("${path.module}/config/nmbgmr-discovery.xml")
+  }
+}
+
 resource "kubernetes_persistent_volume_claim_v1" "assetstore" {
   metadata {
     name      = "dspace-assetstore"
@@ -262,6 +278,10 @@ resource "kubernetes_deployment_v1" "backend" {
         # the DB password changes.
         annotations = {
           "checksum/db-password" = sha256(data.google_secret_manager_secret_version.db_password.secret_data)
+          "checksum/authentik"   = sha256(join("", data.google_secret_manager_secret_version.authentik_client_secret[*].secret_data))
+          "checksum/mail"        = sha256(join("", data.google_secret_manager_secret_version.mail_password[*].secret_data))
+          # Files mounted with sub_path aren't updated in a running pod: restart on a change.
+          "checksum/config" = sha256(jsonencode(kubernetes_config_map_v1.backend_config.data))
         }
       }
 
@@ -322,6 +342,34 @@ resource "kubernetes_deployment_v1" "backend" {
             }
           }
 
+          # The SMTP password (mail.tf), when there is one.
+          dynamic "env" {
+            for_each = kubernetes_secret_v1.mail
+            content {
+              name = "mail__P__server__P__password"
+              value_from {
+                secret_key_ref {
+                  name = env.value.metadata[0].name
+                  key  = "password"
+                }
+              }
+            }
+          }
+
+          # The Authentik client secret (authentik.tf), when the login is on.
+          dynamic "env" {
+            for_each = kubernetes_secret_v1.authentik
+            content {
+              name = "authentication__D__oidc__P__client__D__secret"
+              value_from {
+                secret_key_ref {
+                  name = env.value.metadata[0].name
+                  key  = "client_secret"
+                }
+              }
+            }
+          }
+
           port {
             container_port = 8080
           }
@@ -356,12 +404,119 @@ resource "kubernetes_deployment_v1" "backend" {
             name       = "assetstore"
             mount_path = "/dspace/assetstore"
           }
+          # The search facets (config/nmbgmr-discovery.xml).
+          volume_mount {
+            name       = "config"
+            mount_path = "/dspace/config/spring/api/nmbgmr-discovery.xml"
+            sub_path   = "nmbgmr-discovery.xml"
+            read_only  = true
+          }
+        }
+
+        # Scheduled tasks that read or write the assetstore. They can't be CronJobs: the disk
+        # is ReadWriteOnce and already attached to this pod. A container of their own (not
+        # `kubectl exec` into the API's) keeps their memory apart from Tomcat's, so a large
+        # PDF can't get the API killed. Invenio runs its equivalents in Celery beat.
+        #   filter-media  thumbnails (PDF first page) and text for full-text search, for
+        #                 files that don't have them yet; cheap when there's nothing new
+        #   cleanup       removes the files of deleted bitstreams from the disk
+        #   subscription-send  daily e-mail of new items to subscribers, when mail is on
+        # Sitemaps and the Solr/database resync are already scheduled inside the API
+        # (sitemap.cron, solr-database-resync.cron in dspace.cfg).
+        # Logs: kubectl -n dspace logs deploy/dspace-backend -c jobs
+        container {
+          name    = "jobs"
+          image   = var.backend_image
+          command = ["/bin/bash", "-c"]
+          args = [<<-EOT
+            set -u
+            run() {
+              echo "$(date -u +%FT%TZ) start: $*"
+              /dspace/bin/dspace "$@"
+              rc=$?
+              echo "$(date -u +%FT%TZ) $1 exited $rc"
+            }
+            # Let the API finish starting (Hibernate and Solr warm-up) before the first run.
+            sleep 600
+            n=0
+            while true; do
+              run filter-media
+              if [ $((n % CLEANUP_EVERY)) -eq 0 ]; then run cleanup; fi
+              if [ "$SUBSCRIPTIONS_EVERY" -gt 0 ] && [ $((n % SUBSCRIPTIONS_EVERY)) -eq 0 ]; then
+                run subscription-send -f D
+              fi
+              n=$((n + 1))
+              sleep $((INTERVAL_MINUTES * 60))
+            done
+          EOT
+          ]
+
+          dynamic "env" {
+            # The CLI reads JAVA_OPTS. Clear the API's JDK_JAVA_OPTIONS (its 2 GB heap).
+            for_each = merge(local.backend_env, {
+              JDK_JAVA_OPTIONS = ""
+              JAVA_OPTS        = "-Xmx${var.jobs_java_heap} -Dfile.encoding=UTF-8"
+              INTERVAL_MINUTES = tostring(var.media_filter_interval_minutes)
+              CLEANUP_EVERY    = tostring(ceil(var.cleanup_interval_days * 24 * 60 / var.media_filter_interval_minutes))
+              # Daily; 0 skips it (no mail to send it with).
+              SUBSCRIPTIONS_EVERY = local.mail_enabled ? tostring(ceil(24 * 60 / var.media_filter_interval_minutes)) : "0"
+            })
+            content {
+              name  = env.key
+              value = env.value
+            }
+          }
+          env {
+            name = "db__P__password"
+            value_from {
+              secret_key_ref {
+                name = kubernetes_secret_v1.db.metadata[0].name
+                key  = "password"
+              }
+            }
+          }
+
+          dynamic "env" {
+            for_each = kubernetes_secret_v1.mail
+            content {
+              name = "mail__P__server__P__password"
+              value_from {
+                secret_key_ref {
+                  name = env.value.metadata[0].name
+                  key  = "password"
+                }
+              }
+            }
+          }
+
+          resources {
+            requests = var.jobs_resources
+            limits   = var.jobs_resources
+          }
+
+          volume_mount {
+            name       = "assetstore"
+            mount_path = "/dspace/assetstore"
+          }
+          # The search facets: filter-media reindexes the items it changes.
+          volume_mount {
+            name       = "config"
+            mount_path = "/dspace/config/spring/api/nmbgmr-discovery.xml"
+            sub_path   = "nmbgmr-discovery.xml"
+            read_only  = true
+          }
         }
 
         volume {
           name = "assetstore"
           persistent_volume_claim {
             claim_name = kubernetes_persistent_volume_claim_v1.assetstore.metadata[0].name
+          }
+        }
+        volume {
+          name = "config"
+          config_map {
+            name = kubernetes_config_map_v1.backend_config.metadata[0].name
           }
         }
       }

@@ -17,8 +17,8 @@ through the REST API (/server/api):
 Each publication is an item in its series' collection, also mapped into the topic
 collections its title and abstract match (the same keywords as Invenio's topic communities).
 Its files go in the ORIGINAL bundle and GeoInfo's cover image in THUMBNAIL, named so DSpace
-shows it as the item's thumbnail. Run `dspace filter-media` afterwards for full-text search
-(README, "Seeding from GeoInfo").
+shows it as the item's thumbnail. The backend's hourly `dspace filter-media` adds the rest of
+the thumbnails and the text for full-text search (README, "Seeding from GeoInfo").
 
 Standard library only. Needs a DSpace administrator's e-mail and password (DSpace has no
 personal access tokens). Polite: one request per second to geoinfo.nmt.edu.
@@ -149,7 +149,18 @@ MANAGED = [
     "dc.format.extent", "dc.rights", "dc.rights.uri", "dcterms.spatial",
     "oaire.citation.title", "oaire.citation.volume", "oaire.citation.issue",
     "oaire.citation.startPage", "oaire.citation.endPage", "oaire.citation.edition",
+    "nmbgmr.series", "nmbgmr.county",
 ]
+
+# Search facets that match Invenio's custom fields (nmbgmr:series, nmbgmr:counties). DSpace's
+# Dublin Core has no field for either on its own (dc.relation.ispartofseries is "Series;number",
+# dc.coverage.spatial mixes counties and quadrangles), so they get a schema of their own, which
+# this script creates. envs/prod/app/config/nmbgmr-discovery.xml makes them facets.
+NMBGMR_SCHEMA = {"prefix": "nmbgmr", "namespace": "https://geoinfo.nmt.edu/schema/nmbgmr/"}
+NMBGMR_FIELDS = {
+    "series": "GeoInfo publication series, e.g. Open-file Report. Search facet.",
+    "county": "New Mexico county the publication covers, e.g. Socorro. Search facet.",
+}
 
 
 def collection_name(key):
@@ -260,6 +271,8 @@ def to_dspace(pub):
     add("dc.subject", *(x["subject"] for x in g.subjects_for(s["name"], counties, topic_titles)))
     add("dc.coverage.spatial", *(f"{c} County (N.M.)" for c in counties))
     add("dc.coverage.spatial", *(f"{q} quadrangle (N.M.)" for q in pub.get("quadrangles") or []))
+    add("nmbgmr.series", s["cf_series"])
+    add("nmbgmr.county", *counties)
     fp = pub.get("footprint")
     if fp:  # WKT, for a map view later; DSpace stores it as text
         add("dcterms.spatial", g.to_wkt(g.rings_to_polygons(fp["rings"])))
@@ -278,6 +291,23 @@ def as_rest(md):
 def first(meta, field):
     vals = (meta or {}).get(field) or []
     return vals[0]["value"] if vals else None
+
+
+def own_files(pub):
+    """Drop files of a sibling volume. GeoInfo's page for a lettered volume can list the other
+    volumes' files: Open-file Report 444H's lists ofr_444a.pdf to ofr_444e.pdf. A file named
+    for the same number with another letter isn't this volume's."""
+    m = re.fullmatch(r"(\d+)([A-Za-z])", str(pub.get("number") or ""))
+    if not m:
+        return pub.get("files") or []
+    other = re.compile(rf"(?<!\d){m.group(1)}([a-z])(?![a-z])")
+    keep = []
+    for f in pub.get("files") or []:
+        hit = other.search(file_name(f["url"]).lower())
+        if hit and hit.group(1) != m.group(2).lower():
+            continue
+        keep.append(f)
+    return keep
 
 
 def file_name(url):
@@ -395,6 +425,22 @@ class DSpace:
 
     # -- registry
 
+    def ensure_nmbgmr_schema(self):
+        """Create the nmbgmr schema and its fields if this DSpace doesn't have them yet."""
+        schema = next((x for x in self.paged("/core/metadataschemas", "metadataschemas")
+                       if x.get("prefix") == NMBGMR_SCHEMA["prefix"]), None)
+        if schema is None:
+            schema = self.post("/core/metadataschemas", NMBGMR_SCHEMA)
+            print(f"+ metadata schema {NMBGMR_SCHEMA['prefix']}")
+        have = {f["element"] for f in self.paged("/core/metadatafields/search/bySchema", "metadatafields",
+                                                  schema=NMBGMR_SCHEMA["prefix"]) if not f.get("qualifier")}
+        for element, note in NMBGMR_FIELDS.items():
+            if element not in have:
+                self.post("/core/metadatafields", {"element": element, "qualifier": None, "scopeNote": note},
+                          schemaId=schema["id"])
+                print(f"+ metadata field {NMBGMR_SCHEMA['prefix']}.{element}")
+        self.fields = None  # re-read the registry
+
     def known_fields(self):
         if self.fields is None:
             self.fields = set()
@@ -441,11 +487,19 @@ class DSpace:
     def imported(self, scope):
         """GeoInfo URL -> item, for every item under the community `scope`."""
         out = {}
-        for r in self.paged("/discover/search/objects", "objects", dsoType="ITEM", scope=scope):
-            item = (r.get("_embedded") or {}).get("indexableObject") or {}
-            for v in (item.get("metadata") or {}).get("dc.identifier.other") or []:
-                out.setdefault(v["value"], item)
-        return out
+        page = 0
+        while True:
+            # Search results are one level further down than other lists:
+            # _embedded.searchResult._embedded.objects, with the paging in searchResult.page.
+            data = self.get("/discover/search/objects", dsoType="ITEM", scope=scope, page=page, size=100) or {}
+            result = (data.get("_embedded") or {}).get("searchResult") or {}
+            for r in (result.get("_embedded") or {}).get("objects") or []:
+                item = (r.get("_embedded") or {}).get("indexableObject") or {}
+                for v in (item.get("metadata") or {}).get("dc.identifier.other") or []:
+                    out.setdefault(v["value"], item)
+            page += 1
+            if page >= (result.get("page") or {}).get("totalPages", 0):
+                return out
 
     def create_item(self, collection, md):
         body = {"name": md["dc.title"][0], "metadata": as_rest(md), "inArchive": True,
@@ -598,7 +652,7 @@ def import_one(ds, index, cols, topics, key, number, args):
         print(f"! {label}: could not read GeoInfo page: {e}")
         return "failed"
     md = to_dspace(pub)
-    files = [] if args.no_files else g.pick_files(pub, args.max_file_mb, args.max_files)
+    files = [] if args.no_files else g.pick_files(dict(pub, files=own_files(pub)), args.max_file_mb, args.max_files)
     cover = None if args.no_files else pub.get("cover")
 
     if args.dry_run:
@@ -665,6 +719,7 @@ def main():
         ds = DSpace(base, email, password)
         ds.login()
         print(f"Logged in to {ds.api} as {email}")
+        ds.ensure_nmbgmr_schema()
         top, cols, topics = ensure_structure(ds)
         index = ds.imported(top["uuid"])
         print(f"{len(index)} items imported earlier")
@@ -691,8 +746,8 @@ def main():
     print(f"\ndone: {totals.get('created', 0)} {verb}, {totals.get('updated', 0)} updated, "
           f"{totals.get('skipped', 0)} already imported, {totals.get('failed', 0)} failed")
     if not args.dry_run and totals.get("created", 0) + totals.get("updated", 0):
-        print("Next, for thumbnails and full-text search (README, \"Seeding from GeoInfo\"):\n"
-              "  kubectl -n dspace exec deploy/dspace-backend -c dspace -- /dspace/bin/dspace filter-media")
+        print("Thumbnails and full-text search follow within the hour. To make them now:\n"
+              "  kubectl -n dspace exec deploy/dspace-backend -c jobs -- /dspace/bin/dspace filter-media")
 
 
 if __name__ == "__main__":

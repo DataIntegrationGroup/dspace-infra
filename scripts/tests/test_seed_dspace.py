@@ -26,7 +26,7 @@ FIELDS = {"dc": ["title", "contributor.author", "contributor.editor", "contribut
                  "identifier.doi", "identifier.isbn", "identifier.issn", "relation.ispartofseries",
                  "relation.ispartof", "relation.replaces", "relation.isreplacedby", "relation.uri",
                  "subject", "coverage.spatial", "format.extent", "rights", "rights.uri", "identifier.uri"],
-          "dcterms": [], "oaire": ["citation.title", "citation.volume"]}
+          "dcterms": [], "oaire": ["citation.title", "citation.volume"], "nmbgmr": []}
 
 
 class FakeDSpace:
@@ -37,6 +37,7 @@ class FakeDSpace:
         self.children = {}   # parent uuid -> [uuid]
         self.logos = set()
         self.mapped = {}     # item uuid -> [collection uuid]
+        self.schemas = [{"id": 1, "prefix": "dc"}, {"id": 2, "prefix": "dcterms"}, {"id": 3, "prefix": "oaire"}]
         self.csrf = "csrf-1"
         self.calls = []
 
@@ -88,6 +89,16 @@ def make_handler(fake):
                 return self.reply(200, None, {"Authorization": "Bearer jwt", "DSPACE-XSRF-TOKEN": fake.csrf})
             if method != "GET" and self.headers.get("Authorization") != "Bearer jwt":
                 return self.reply(401, {"message": "no"})
+            if p == "/core/metadataschemas":
+                if method == "POST":
+                    d = json.loads(body)
+                    fake.schemas.append({"id": len(fake.schemas) + 1, **d})
+                    return self.reply(201, fake.schemas[-1])
+                return self.reply(200, page("metadataschemas", fake.schemas))
+            if p == "/core/metadatafields" and method == "POST":
+                schema = next(x for x in fake.schemas if str(x["id"]) == q["schemaId"])
+                FIELDS[schema["prefix"]].append(json.loads(body)["element"])
+                return self.reply(201, {})
             if p == "/core/metadatafields/search/bySchema":
                 items = []
                 for f in FIELDS[q["schema"]]:
@@ -113,7 +124,8 @@ def make_handler(fake):
                 return self.reply(201, fake.new(kind, q.get("parent"), name=d["name"], metadata=d["metadata"]))
             if p == "/discover/search/objects":
                 items = [o for o in fake.objs.values() if o["type"] == "item"]
-                return self.reply(200, page("objects", [{"_embedded": {"indexableObject": i}} for i in items]))
+                found = page("objects", [{"_embedded": {"indexableObject": i}} for i in items])
+                return self.reply(200, {"_embedded": {"searchResult": found}})  # as DSpace nests it
             if p == "/core/items" and method == "POST":
                 d = json.loads(body)
                 assert d["inArchive"] is True
@@ -188,6 +200,7 @@ class SeedTest(unittest.TestCase):
         self.base = f"http://127.0.0.1:{self.server.server_port}"
         g = self.g
         self.saved = {k: getattr(g, k) for k in ("fetch_publication", "list_numbers", "download")}
+        FIELDS["nmbgmr"] = []
         g.fetch_publication = lambda key, number: dict(PUB)
         g.list_numbers = lambda key, quiet=False: ["615"]
         g.download = lambda url, **kw: b"\x89PNG logo" if url.endswith(".png") else b"%PDF-1.4 data"
@@ -224,6 +237,16 @@ class SeedTest(unittest.TestCase):
         self.assertIn("Torrance County (N.M.)", md["dc.coverage.spatial"])
         self.assertIn("Hydrogeology & Water Resources", md["dc.subject"])
         self.assertEqual(md["dc.type"], ["Technical Report"])
+        self.assertEqual(md["nmbgmr.series"], ["Open-file Report"])
+        self.assertEqual(md["nmbgmr.county"], ["Torrance"])
+
+    def test_lettered_volume_keeps_only_its_files(self):
+        base = "https://geoinfo.nmt.edu/publications/openfile/downloads/400-499/444/"
+        files = [{"url": base + n, "size": 1} for n in
+                 ("ofr_444a.pdf", "ofr_444e.pdf", "ofr_444h.pdf", "ofr_444H_logs.zip", "ofr_4444b.pdf", "plate1.pdf")]
+        kept = [seed_dspace.file_name(f["url"]) for f in seed_dspace.own_files(dict(PUB, number="444H", files=files))]
+        self.assertEqual(kept, ["ofr_444h.pdf", "ofr_444H_logs.zip", "ofr_4444b.pdf", "plate1.pdf"])
+        self.assertEqual(len(seed_dspace.own_files(dict(PUB, number="444", files=files))), len(files))
 
     def test_unknown_year_and_journal(self):
         pub = dict(PUB, series="nmg", number="v44n1.24", year=self.g.UNKNOWN_YEAR,
@@ -254,6 +277,9 @@ class SeedTest(unittest.TestCase):
         topic = f.objs[f.mapped[item["uuid"]][0]]["name"]
         self.assertEqual(topic, "Hydrogeology & Water Resources")
         self.assertTrue(f.logos)
+        # the nmbgmr schema is created on the first run, so its fields are kept
+        self.assertEqual(item["metadata"]["nmbgmr.series"][0]["value"], "Open-file Report")
+        self.assertEqual(sorted(FIELDS["nmbgmr"]), ["county", "series"])
         # fields missing from the registry (dcterms.spatial etc.) are dropped, not sent
         self.assertNotIn("oaire.citation.issue", item["metadata"])
 
