@@ -1,0 +1,67 @@
+name: terraform-plan
+
+# terraform plan against the real state for PRs that change Terraform, shown in the job
+# summary. It runs as ci-plan, which can read state and therefore secrets, so the
+# terraform-plan-pr environment requires a reviewer before PR code gets that identity:
+# a PR's Terraform (an external data source, a provider) runs during plan.
+#
+# Fork PRs get no OIDC token and are skipped. docs/ci.md
+
+on:
+  pull_request:
+    paths:
+      - envs/**
+      - modules/**
+      - .github/workflows/terraform-plan.yml
+      - .github/actions/terraform-gcp/**
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: terraform-plan-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+env:
+  GCP_WORKLOAD_IDENTITY_PROVIDER: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+  TF_STATE_BUCKET: ${{ vars.TF_STATE_BUCKET }}
+  GCP_PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
+
+jobs:
+  plan:
+    if: github.event.pull_request.head.repo.full_name == github.repository && vars.GCP_WORKLOAD_IDENTITY_PROVIDER != ''
+    runs-on: ubuntu-latest
+    environment: terraform-plan-pr
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: ./.github/actions/terraform-gcp
+        with:
+          stack: platform
+          service_account: ${{ vars.GCP_PLAN_SERVICE_ACCOUNT }}
+
+      - name: plan platform
+        id: platform
+        working-directory: envs/prod/platform
+        run: ../../../scripts/ci_plan.sh platform
+
+      # The app reads platform outputs; against today's platform state its plan would be
+      # wrong (or fail) when this PR changes the platform. deploy.yml does the same.
+      - uses: ./.github/actions/terraform-gcp
+        if: steps.platform.outputs.changed == 'false'
+        with:
+          stack: app
+          service_account: ${{ vars.GCP_PLAN_SERVICE_ACCOUNT }}
+
+      - name: plan app
+        if: steps.platform.outputs.changed == 'false'
+        working-directory: envs/prod/app
+        run: ../../../scripts/ci_plan.sh app
+
+      - name: app plan deferred
+        if: steps.platform.outputs.changed == 'true'
+        run: |
+          echo "### terraform plan: \`app\`" >> "$GITHUB_STEP_SUMMARY"
+          echo "Not planned: this PR changes the platform, and the app plan depends on its outputs. On merge, the deploy applies platform first, then plans and applies app." >> "$GITHUB_STEP_SUMMARY"

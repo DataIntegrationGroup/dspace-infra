@@ -1,0 +1,13 @@
+state_bucket = "your-gcp-project-id-dspace-tfstate"
+
+# Name shown in the UI and to OAI-PMH harvesters.
+# site_name   = "NMBGMR Publications"          # the default
+# admin_email = "data-services-nmbg@nmt.edu"   # the default
+
+# Pin or upgrade DSpace. Keep backend and Solr on the same release.
+# backend_image  = "docker.io/dspace/dspace:dspace-10.2"
+# solr_image     = "docker.io/dspace/dspace-solr:dspace-10.2"
+# frontend_image = "docker.io/dspace/dspace-angular:dspace-10.1-dist"
+
+# Disk for uploaded files. Can be raised later (never lowered).
+# assetstore_size = "250Gi"
