@@ -177,3 +177,33 @@ variable "authentik_local_login" {
   type        = bool
   default     = false
 }
+
+variable "mail_server" {
+  description = "SMTP relay for outgoing mail (mail.tf). Empty (default): DSpace sends no mail."
+  type        = string
+  default     = ""
+}
+
+variable "mail_port" {
+  description = "SMTP port. 587 turns on STARTTLS."
+  type        = number
+  default     = 587
+}
+
+variable "mail_from" {
+  description = "Sender address of DSpace's mail (mail.from.address)."
+  type        = string
+  default     = ""
+}
+
+variable "mail_username" {
+  description = "SMTP login, if the relay needs one. Its password comes from mail_password_secret_id."
+  type        = string
+  default     = ""
+}
+
+variable "mail_password_secret_id" {
+  description = "Secret Manager secret holding the SMTP password (created with gcloud, see mail.tf). Empty: no password."
+  type        = string
+  default     = ""
+}

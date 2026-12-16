@@ -27,7 +27,7 @@ locals {
 
   # dspace.cfg settings as environment variables: "." is __P__ and "-" is __D__
   # (https://github.com/DSpace/DSpace/blob/main/dspace/config/config-definition.xml).
-  backend_env = merge(local.auth_env, {
+  backend_env = merge(local.auth_env, local.mail_env, {
     dspace__P__dir                    = "/dspace"
     dspace__P__name                   = var.site_name
     dspace__P__server__P__url         = local.backend_url
@@ -42,6 +42,9 @@ locals {
     # read the client's address from X-Forwarded-For, for statistics and IP-based access.
     proxies__P__trusted__P__ipranges = "35.191.0.0/16,130.211.0.0/22,${local.platform.pods_cidr}"
     LOGGING_CONFIG                   = "/dspace/config/log4j2-container.xml"
+    # Don't record views and downloads by crawlers (DSpace's spider lists and user agents),
+    # as Invenio drops COUNTER robots. Keeps the statistics core small under bot traffic.
+    usage__D__statistics__P__logBots = "false"
     # Spring caps uploads at 512 MB by default; GIS packages are larger. The request cap
     # needs headroom over the file cap for the multipart headers and form fields.
     SPRING_SERVLET_MULTIPART_MAXFILESIZE    = var.max_upload_size
@@ -276,6 +279,7 @@ resource "kubernetes_deployment_v1" "backend" {
         annotations = {
           "checksum/db-password" = sha256(data.google_secret_manager_secret_version.db_password.secret_data)
           "checksum/authentik"   = sha256(join("", data.google_secret_manager_secret_version.authentik_client_secret[*].secret_data))
+          "checksum/mail"        = sha256(join("", data.google_secret_manager_secret_version.mail_password[*].secret_data))
           # Files mounted with sub_path aren't updated in a running pod: restart on a change.
           "checksum/config" = sha256(jsonencode(kubernetes_config_map_v1.backend_config.data))
         }
@@ -334,6 +338,20 @@ resource "kubernetes_deployment_v1" "backend" {
               secret_key_ref {
                 name = kubernetes_secret_v1.db.metadata[0].name
                 key  = "password"
+              }
+            }
+          }
+
+          # The SMTP password (mail.tf), when there is one.
+          dynamic "env" {
+            for_each = kubernetes_secret_v1.mail
+            content {
+              name = "mail__P__server__P__password"
+              value_from {
+                secret_key_ref {
+                  name = env.value.metadata[0].name
+                  key  = "password"
+                }
               }
             }
           }
@@ -402,6 +420,7 @@ resource "kubernetes_deployment_v1" "backend" {
         #   filter-media  thumbnails (PDF first page) and text for full-text search, for
         #                 files that don't have them yet; cheap when there's nothing new
         #   cleanup       removes the files of deleted bitstreams from the disk
+        #   subscription-send  daily e-mail of new items to subscribers, when mail is on
         # Sitemaps and the Solr/database resync are already scheduled inside the API
         # (sitemap.cron, solr-database-resync.cron in dspace.cfg).
         # Logs: kubectl -n dspace logs deploy/dspace-backend -c jobs
@@ -423,6 +442,9 @@ resource "kubernetes_deployment_v1" "backend" {
             while true; do
               run filter-media
               if [ $((n % CLEANUP_EVERY)) -eq 0 ]; then run cleanup; fi
+              if [ "$SUBSCRIPTIONS_EVERY" -gt 0 ] && [ $((n % SUBSCRIPTIONS_EVERY)) -eq 0 ]; then
+                run subscription-send -f D
+              fi
               n=$((n + 1))
               sleep $((INTERVAL_MINUTES * 60))
             done
@@ -436,6 +458,8 @@ resource "kubernetes_deployment_v1" "backend" {
               JAVA_OPTS        = "-Xmx${var.jobs_java_heap} -Dfile.encoding=UTF-8"
               INTERVAL_MINUTES = tostring(var.media_filter_interval_minutes)
               CLEANUP_EVERY    = tostring(ceil(var.cleanup_interval_days * 24 * 60 / var.media_filter_interval_minutes))
+              # Daily; 0 skips it (no mail to send it with).
+              SUBSCRIPTIONS_EVERY = local.mail_enabled ? tostring(ceil(24 * 60 / var.media_filter_interval_minutes)) : "0"
             })
             content {
               name  = env.key
@@ -448,6 +472,19 @@ resource "kubernetes_deployment_v1" "backend" {
               secret_key_ref {
                 name = kubernetes_secret_v1.db.metadata[0].name
                 key  = "password"
+              }
+            }
+          }
+
+          dynamic "env" {
+            for_each = kubernetes_secret_v1.mail
+            content {
+              name = "mail__P__server__P__password"
+              value_from {
+                secret_key_ref {
+                  name = env.value.metadata[0].name
+                  key  = "password"
+                }
               }
             }
           }

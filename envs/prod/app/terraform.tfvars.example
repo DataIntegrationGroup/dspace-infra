@@ -26,3 +26,9 @@ state_bucket = "your-gcp-project-id-dspace-tfstate"
 # authentik_issuer      = "https://auth.example.org/application/o/dspace/"
 # authentik_client_id   = "<client ID>"
 # authentik_local_login = false
+
+# Outgoing mail (mail.tf). Empty server: DSpace sends no mail, as the Invenio site.
+# mail_server             = "smtp-relay.gmail.com"
+# mail_from               = "data-services-nmbg@nmt.edu"
+# mail_username           = ""
+# mail_password_secret_id = ""

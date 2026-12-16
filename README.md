@@ -272,11 +272,15 @@ billing report after the first month.
 
 - The rest of what invenio-infra imports: Data Repository datasets as items, the photo
   archive, the bibliography and the data-services records (see Seeding from GeoInfo).
-- Outgoing mail. `mail.admin` is set, but no SMTP server is, so password resets,
-  registration and submission notices aren't delivered. Set `mail.server` and friends
-  (credentials through Secret Manager) once there's a relay to use.
-- Subscription e-mails (`dspace subscription-send`), which need outgoing mail first.
-- DOI registration with DataCite (DSpace has a DataCite DOI provider).
-- Bot defense: Cloud Armor, rate limits and budget alerts, as in section 9 of the invenio-infra
-  white paper. Needed before the site is public.
+- Outgoing mail is off until `mail_server` is set (`envs/prod/app/mail.tf`), as on the
+  Invenio site. With it on, the jobs container also sends the daily subscription e-mails.
+- DOI registration with DataCite. Neither site mints DOIs: the Bureau registers them
+  (10.58799) outside both, and the seeder stores them in `dc.identifier.doi`, which DSpace
+  already puts in Google Scholar's `citation_doi` tag and OAI-PMH. DSpace's DataCite provider
+  is there if minting moves into the repository.
+- Bot defense beyond what the Invenio site has today: Cloud Armor, rate limits and budget
+  alerts, as in section 9 of the invenio-infra white paper. Needed before the site is public.
+  What is in place: the UI's stock robots.txt (search and admin pages off limits, sitemaps
+  listed), server-side rendering that skips search and browse pages and caches pages for
+  bots (dspace-angular's defaults since 7.6.3), and statistics that don't record crawlers.
 - Backups of the assetstore disk (snapshot schedule) and a tested restore.
