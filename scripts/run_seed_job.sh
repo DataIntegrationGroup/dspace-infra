@@ -18,7 +18,7 @@ JOB=geoinfo-seed
 URL=${DSPACE_URL:-$(cd envs/prod/app && terraform output -raw url)}
 ARGS=("$@")
 echo "DSpace:    $URL"
-echo "Arguments: ${ARGS[*]:-(defaults)}"
+echo "Arguments: ${ARGS[*]+${ARGS[*]}}"
 
 kubectl -n "$NS" create configmap geoinfo-seed-script --from-file=scripts/seed_dspace.py \
   --dry-run=client -o yaml | kubectl apply -f -
@@ -27,7 +27,8 @@ kubectl -n "$NS" create secret generic geoinfo-seed-login \
   --dry-run=client -o yaml | kubectl apply -f -
 kubectl -n "$NS" delete job "$JOB" --ignore-not-found --wait=true
 
-args_json=$(python3 -c 'import json,sys; print(json.dumps(sys.argv[1:]))' "${ARGS[@]}")
+# ${ARGS[@]+...}: macOS bash 3.2 treats an empty array as unbound under set -u.
+args_json=$(python3 -c 'import json,sys; print(json.dumps(sys.argv[1:]))' ${ARGS[@]+"${ARGS[@]}"})
 kubectl -n "$NS" apply -f - <<EOF
 apiVersion: batch/v1
 kind: Job
