@@ -25,6 +25,8 @@ RUN npm ci --no-audit --no-fund
 COPY build/register-theme.mjs /tmp/register-theme.mjs
 COPY theme/ src/themes/nmbgmr/
 RUN node /tmp/register-theme.mjs nmbgmr
+# The theme's wording (theme/assets/i18n) over upstream's labels
+RUN npm run merge-i18n -- -s src/themes/nmbgmr/assets/i18n
 
 # The production build needs about 4 GB of memory
 ENV NODE_OPTIONS="--max_old_space_size=4096"

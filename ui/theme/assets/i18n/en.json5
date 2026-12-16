@@ -1,0 +1,22 @@
+// NMBGMR wording, merged over dspace-angular's src/assets/i18n/en.json5 at build time
+// (ui/Dockerfile runs upstream's merge-i18n script). Only keys that differ go here.
+{
+  // Browser tab titles: "NMBGMR Data Repository :: <page>"
+  "repository.title": "NMBGMR Data Repository",
+  "repository.title.prefix": "NMBGMR Data Repository :: ",
+
+  "home.recent-submissions.head": "Recently added",
+  "home.search-form.placeholder": "Search publications, authors, places…",
+
+  // Search facets the backend adds (envs/prod/app/config/nmbgmr-discovery.xml): the GeoInfo
+  // series (nmbgmr.series) and county (nmbgmr.county). Upstream has no labels for them.
+  "search.filters.applied.f.series": "Series",
+  "search.filters.filter.series.head": "Series",
+  "search.filters.filter.series.placeholder": "Series",
+  "search.filters.filter.series.label": "Search series",
+
+  "search.filters.applied.f.county": "County",
+  "search.filters.filter.county.head": "County",
+  "search.filters.filter.county.placeholder": "County",
+  "search.filters.filter.county.label": "Search county",
+}
