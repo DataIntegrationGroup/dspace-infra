@@ -24,6 +24,7 @@ the home page, and the sandstone footer with the Bureau's address.
 | `home-page/home-news/` | The hero: title, subtitle and search. An administrator's "home news" text (Edit site → `dspace.cms.home-news`) replaces the subtitle |
 | `home-page/home-browse/` | New. **Browse by series**: the sub-communities of the one top-level community (the Bureau), or the top-level communities if there are several. **Explore by topic**: the collections of its `Topics` sub-community, with their logos |
 | `footer/` | Address, three link groups, copyright bar |
+| `assets/i18n/en.json5` | Wording: tab titles, "Recently added", labels for the backend's `series` and `county` search facets and the Authentik (OIDC) login button. Merged over upstream's `en.json5` in the build |
 | `styles/` | Bootstrap colors and font (Open Sans), focus rings, search filters and results as cards |
 
 Stock DSpace pages (search, item, community, submission, admin) keep their layout and pick up
