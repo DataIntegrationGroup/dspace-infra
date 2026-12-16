@@ -1,0 +1,201 @@
+:host {
+  display: block;
+}
+
+.nm-browse-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 1.5rem;
+
+  &.no-topics {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  @include media-breakpoint-down(lg) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.nm-col {
+  display: flex;
+  flex-direction: column;
+  background: #fff;
+  border: 1px solid #c8ab9d;
+  border-radius: 8px;
+  box-shadow: 0 1px 4px rgba(59, 42, 37, .1);
+  padding: 1rem 1.15rem .9rem;
+}
+
+h2.nm-section-title {
+  font-size: 1.35rem;
+  margin: 0 0 .9rem;
+}
+
+.nm-more {
+  margin-top: auto;
+  padding-top: .9rem;
+  font-weight: 600;
+  font-size: .95rem;
+}
+
+.nm-empty {
+  color: #6f5f59;
+  background: var(--nm-sand);
+  border-radius: 6px;
+  padding: .9rem 1rem;
+}
+
+.nm-cardgrid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .75rem;
+
+  @include media-breakpoint-down(sm) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.nm-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: .15rem;
+  height: 100%;
+  min-height: 4.6rem;
+  padding: .6rem .75rem;
+
+  @include media-breakpoint-down(sm) {
+    min-height: 3rem;
+  }
+  background: #fff;
+  border: 1px solid #e6d6cd;
+  border-radius: 6px;
+  color: var(--nm-ink);
+  text-decoration: none;
+  transition: background-color .15s, border-color .15s;
+
+  .name {
+    font-weight: 700;
+    color: var(--nm-terracotta-dark);
+    line-height: 1.25;
+  }
+
+  .sub {
+    font-size: .85rem;
+    color: #6f5f59;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
+  &:hover, &:focus {
+    background: var(--nm-sand);
+    border-color: var(--nm-terracotta-dark);
+    text-decoration: none;
+  }
+}
+
+.nm-tiles {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: .5rem;
+}
+
+// Authors and years under the series cards: two teal tiles side by side
+.nm-tiles-row {
+  flex-direction: row;
+  margin-top: .75rem;
+
+  > li {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  .nm-tile {
+    border-color: #9cc7c9;
+    background: #eef7f7;
+
+    .name { color: var(--nm-teal); }
+    .nm-icon { background: #fff; color: var(--nm-teal); box-shadow: 0 0 0 1px #9cc7c9; }
+
+    &:hover, &:focus { background: #e1f0f0; border-color: var(--nm-teal); }
+  }
+
+  @include media-breakpoint-down(sm) {
+    flex-direction: column;
+  }
+}
+
+.nm-tile {
+  display: flex;
+  align-items: center;
+  gap: .7rem;
+  min-height: 3.5rem;
+  height: 100%;
+  padding: .5rem .7rem;
+  border: 1px solid #e6d6cd;
+  border-radius: 6px;
+  color: var(--nm-ink);
+  text-decoration: none;
+  transition: background-color .15s, border-color .15s;
+
+  > span:last-child {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  .name {
+    font-weight: 700;
+    color: var(--nm-terracotta-dark);
+    line-height: 1.25;
+  }
+
+  .count {
+    font-weight: 400;
+    color: #6f5f59;
+    margin-left: .4rem;
+    font-size: .85rem;
+  }
+
+  .sub {
+    font-size: .82rem;
+    color: #6f5f59;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  img, .nm-icon {
+    flex: none;
+    width: 2.25rem;
+    height: 2.25rem;
+    border-radius: 50%;
+    background: var(--nm-sand);
+    box-shadow: 0 0 0 1px var(--nm-sand-border);
+  }
+
+  img {
+    object-fit: cover;
+  }
+
+  .nm-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--nm-terracotta-dark);
+  }
+
+  &:hover, &:focus {
+    background: var(--nm-sand);
+    border-color: var(--nm-terracotta-dark);
+    text-decoration: none;
+  }
+}

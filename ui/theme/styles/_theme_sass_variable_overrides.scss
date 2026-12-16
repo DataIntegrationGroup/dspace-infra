@@ -1,0 +1,65 @@
+// NMBGMR brand, the same palette as the InvenioRDM site (invenio-infra image/templates/nmbgmr/
+// styles.html), taken from geoinfo.nmt.edu. Colors used for text meet WCAG AA (4.5:1).
+//
+// Bootstrap still reads these Sass variables internally; DSpace maps them to CSS variables
+// (--bs-*) afterwards. Don't use !default here, or the base theme's values win.
+
+/*** FONT FAMILIES ***/
+
+@import url('https://fonts.googleapis.com/css2?family=Open+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap');
+
+$font-family-sans-serif: 'Open Sans', 'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, 'Helvetica Neue', Arial, sans-serif;
+
+/*** BRAND ***/
+
+$nm-terracotta: #d2745e;       // accent rules and dividers only (3.3:1 on white)
+$nm-terracotta-dark: #a34a36;  // buttons and headings: 5.9:1 with white
+$nm-rust: #7a3426;             // header gradient start, hover
+$nm-sand: #f8ece6;
+$nm-sand-border: #ecd3c7;
+$nm-page: #f5efeb;
+$nm-teal: #1d6f75;             // from the logo's mountains: 6.0:1 with white
+$nm-link: #2b6299;             // 6.3:1 on white
+$nm-ink: #3b2a25;
+
+/*** SEMANTIC COLOR SCHEME ***/
+
+$primary:   $nm-terracotta-dark;
+$secondary: #6b5b55;
+$success:   #2f7a3d;
+$info:      $nm-teal;
+$warning:   #b26a00;
+$danger:    #b3261e;
+$light:     $nm-sand;
+$dark:      $nm-ink;
+
+$theme-custom-semantic-colors: (
+  'teal': $nm-teal,
+);
+
+/*** OTHER BOOTSTRAP VARIABLES ***/
+
+$min-contrast-ratio: 4.5;
+
+$body-color: #2f2623;
+
+$link-color: $nm-link;
+$link-decoration: none;
+$link-hover-color: darken($nm-link, 12%);
+$link-hover-decoration: underline;
+
+$border-radius: .375rem;
+$border-radius-lg: .5rem;
+
+$table-accent-bg: $nm-sand;
+$table-hover-bg: $nm-sand-border;
+
+$navbar-dark-color: #fff;
+
+/*** CUSTOM DSPACE VARIABLES ***/
+
+$ds-home-news-link-color: #fff;
+$ds-header-navbar-border-bottom-color: #e6d6cd;
+
+$ds-breadcrumb-link-color: $nm-link;
+$ds-breadcrumb-link-active-color: $nm-ink;

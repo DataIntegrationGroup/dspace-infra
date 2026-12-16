@@ -1,0 +1,80 @@
+:host {
+  #main-site-header {
+    min-height: var(--ds-header-height);
+    background-color: var(--ds-header-bg);
+    border-top: 4px solid var(--nm-terracotta-dark);
+
+    @include media-breakpoint-up(md) {
+      height: var(--ds-header-height);
+    }
+
+    &-container {
+      min-height: var(--ds-header-height);
+    }
+  }
+
+  .nm-brand {
+    display: flex;
+    align-items: center;
+    gap: .6rem;
+    text-decoration: none;
+    white-space: nowrap;
+    margin-right: .75rem;
+  }
+
+  img#header-logo {
+    height: var(--ds-header-logo-height);
+    width: auto;
+  }
+
+  .nm-wordmark {
+    display: flex;
+    align-items: baseline;
+    gap: .35rem;
+    line-height: 1.1;
+
+    .l1 {
+      font-weight: 700;
+      font-size: 1.2rem;
+      letter-spacing: .02em;
+      color: #7a3324;
+    }
+
+    .l2 {
+      font-size: 1rem;
+      font-weight: 500;
+      color: #6e5f59; // 5.9:1 on white
+    }
+  }
+
+  // Room for the menu between 768 and 1199 px: drop the second half of the wordmark
+  @media (max-width: 1199.98px) {
+    .nm-wordmark .l2 {
+      display: none;
+    }
+  }
+
+  .nm-deposit {
+    display: inline-block;
+    border: 1.5px solid var(--nm-teal);
+    color: var(--nm-teal);
+    border-radius: 6px;
+    padding: .4rem .9rem;
+    font-weight: 600;
+    text-decoration: none;
+    white-space: nowrap;
+
+    &:hover, &:focus {
+      background: var(--nm-teal);
+      color: #fff;
+    }
+  }
+
+  button#navbar-toggler {
+    color: var(--ds-header-icon-color);
+
+    &:hover, &:focus {
+      color: var(--ds-header-icon-color-hover);
+    }
+  }
+}

@@ -1,0 +1,25 @@
+<!-- Home page hero: the San Ysidro anticline photo with a dark fade under the text, the title,
+     and the repository search (as the Invenio front page). If an administrator sets the
+     site's "home news" text (dspace.cms.home-news), it replaces the default subtitle. -->
+<section class="nm-hero" aria-labelledby="nm-hero-title">
+  <div class="container nm-hero-inner">
+    <p class="eyebrow">New Mexico Bureau of Geology &amp; Mineral Resources</p>
+    <h1 id="nm-hero-title" class="nm-hero-title">Data &amp; Publications Repository</h1>
+    @if (homeNewsMetadataValue$ | async; as homeNewsMetadataValue) {
+      <div class="subtitle">
+        <ds-markdown-viewer [value]="homeNewsMetadataValue"></ds-markdown-viewer>
+      </div>
+    } @else {
+      <p class="subtitle">Reports, bulletins, maps and data on the geology, water and mineral resources of New Mexico.</p>
+    }
+    <div class="nm-hero-search" role="search" aria-label="Search the repository">
+      <ds-search-form [inPlaceSearch]="false" [searchPlaceholder]="'Search publications, authors, places…'"></ds-search-form>
+    </div>
+    <p class="nm-hero-links">
+      <a routerLink="/community-list"><span class="fas fa-layer-group" aria-hidden="true"></span> Browse by series&nbsp;→</a>
+      <a routerLink="/browse/author"><span class="fas fa-user-pen" aria-hidden="true"></span> Authors A–Z&nbsp;→</a>
+      <a routerLink="/browse/subject"><span class="fas fa-tags" aria-hidden="true"></span> Subjects&nbsp;→</a>
+    </p>
+  </div>
+  <span class="nm-hero-credit">San Ysidro anticline, Sandoval County · Photo: Adam Read, NMBGMR</span>
+</section>

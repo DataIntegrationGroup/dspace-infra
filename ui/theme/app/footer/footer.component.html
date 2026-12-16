@@ -1,0 +1,75 @@
+<!-- NMBGMR footer (as the Invenio site's): the Bureau's address and three groups of links on
+     sandstone, then a dark terracotta bar with the copyright and DSpace's own links (cookie
+     settings, accessibility, privacy, feedback). The link groups are headed lists, not <nav>:
+     the footer is already the contentinfo landmark. -->
+<footer>
+  <div class="nm-footer-top">
+    <div class="container">
+      <div class="nm-cols">
+        <div class="nm-addr">
+          <img src="assets/nmbgmr/images/nmbgmr-logo.png" alt="New Mexico Bureau of Geology and Mineral Resources" width="180" height="94"/>
+          <p>
+            <b>New Mexico Bureau of Geology &amp; Mineral Resources</b><br>
+            New Mexico Tech · 801 Leroy Place<br>
+            Socorro, NM 87801-4796 · 575-835-5490
+          </p>
+        </div>
+        <div class="nm-linkgroup">
+          <h2>Explore</h2>
+          <ul>
+            <li><a routerLink="/search">Search</a></li>
+            <li><a routerLink="/community-list">Browse by series</a></li>
+            <li><a routerLink="/browse/author">Authors A–Z</a></li>
+            <li><a routerLink="/browse/subject">Subjects</a></li>
+            <li><a routerLink="/browse/dateissued">By year</a></li>
+          </ul>
+        </div>
+        <div class="nm-linkgroup">
+          <h2>Use &amp; cite</h2>
+          <ul>
+            <li><a href="/server/oai/request?verb=Identify">OAI-PMH</a></li>
+            <li><a href="/server/api">REST API</a></li>
+            @if (showPrivacyPolicy) {
+              <li><a routerLink="info/privacy">{{ 'footer.link.privacy-policy' | translate }}</a></li>
+            }
+            @if (showEndUserAgreement) {
+              <li><a routerLink="info/end-user-agreement">{{ 'footer.link.end-user-agreement' | translate }}</a></li>
+            }
+            @if (showSendFeedback$ | async) {
+              <li><a routerLink="info/feedback">{{ 'footer.link.feedback' | translate }}</a></li>
+            }
+          </ul>
+        </div>
+        <div class="nm-linkgroup">
+          <h2>The Bureau</h2>
+          <ul>
+            <li><a href="https://geoinfo.nmt.edu/">GeoInfo</a></li>
+            <li><a href="https://geoinfo.nmt.edu/publications/">Publications store</a></li>
+            <li><a href="https://www.nmt.edu/">New Mexico Tech</a></li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="nm-footer-bottom">
+    <div class="container d-flex flex-column flex-md-row justify-content-between align-items-md-center gapy-2">
+      <p class="m-0">
+        © {{ dateObj | date:'y' }} New Mexico Bureau of Geology &amp; Mineral Resources ·
+        a research and service division of New Mexico Tech
+      </p>
+      <ul class="nm-footer-info list-unstyled d-flex flex-wrap mb-0">
+        @if (showCookieSettings) {
+          <li>
+            <button class="btn btn-link" type="button" (click)="openCookieSettings()">{{ 'footer.link.cookies' | translate }}</button>
+          </li>
+        }
+        <li><a routerLink="info/accessibility">{{ 'footer.link.accessibility' | translate }}</a></li>
+        <li><a href="https://dspace.org/">Powered by DSpace</a></li>
+        @if (coarLdnEnabled$ | async) {
+          <li><a routerLink="info/coar-notify-support">{{ 'footer.link.coar-notify-support' | translate }}</a></li>
+        }
+      </ul>
+    </div>
+  </div>
+</footer>

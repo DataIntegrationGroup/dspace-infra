@@ -1,0 +1,137 @@
+// Site-wide styles for the NMBGMR theme. Component layouts (header, hero, footer, home page
+// cards) live next to their components; this file restyles stock DSpace pages so search,
+// browse and item pages match.
+
+@import '../../../styles/_global-styles.scss';
+
+body {
+  color: var(--bs-body-color);
+}
+
+h1, h2, h3, .h1, .h2, .h3 {
+  color: var(--nm-ink);
+  font-weight: 600;
+}
+
+// Page titles get the short terracotta rule the Invenio site puts under section titles
+main h1:not(.nm-hero-title):not(.sr-only):not(.visually-hidden)::after,
+.nm-section-title::after {
+  content: '';
+  display: block;
+  width: 3rem;
+  height: 3px;
+  margin-top: .5rem;
+  background: var(--nm-terracotta);
+}
+
+// Links in running text are underlined, so colour isn't the only signal (WCAG 1.4.1)
+main p a:not(.btn), .nm-text a {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.btn {
+  font-weight: 600;
+  border-radius: var(--bs-border-radius);
+}
+
+.btn-primary {
+  --bs-btn-hover-bg: var(--nm-rust);
+  --bs-btn-hover-border-color: var(--nm-rust);
+  --bs-btn-active-bg: var(--nm-rust);
+}
+
+.btn-outline-primary {
+  --bs-btn-color: var(--nm-terracotta-dark);
+  --bs-btn-border-color: var(--nm-terracotta-dark);
+  --bs-btn-hover-bg: var(--nm-terracotta-dark);
+  --bs-btn-hover-border-color: var(--nm-terracotta-dark);
+}
+
+// Visible focus everywhere (WCAG 2.4.7): teal ring, 3:1 against white and sand
+:focus-visible {
+  outline: 3px solid var(--nm-teal);
+  outline-offset: 2px;
+}
+
+// Search and browse: filter panels as white cards on sand, like the Invenio facets
+.facet-filter, .setting-option, .advanced-search {
+  background-color: #fff;
+  border: 1px solid var(--nm-sand-border);
+  border-radius: .5rem;
+
+  &.p-3 {
+    padding-top: .6rem !important;
+    padding-bottom: .6rem !important;
+  }
+
+  .bg-secondary {
+    background-color: var(--nm-terracotta-dark);
+  }
+
+  h4, .h4, .filter-name {
+    font-size: .8rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: .08em;
+    color: var(--nm-terracotta-dark);
+  }
+}
+
+// Search results and browse lists: each result as a light card
+ds-search-results ds-listable-object-component-loader,
+ds-viewable-collection ds-object-list .list-group-item,
+.nm-result-card {
+  display: block;
+}
+
+ds-object-list ul.list-unstyled > li {
+  background: #fff;
+  border: 1px solid #e6d6cd;
+  border-radius: .5rem;
+  padding: .9rem 1rem;
+  margin-bottom: .75rem !important;
+  transition: border-color .15s, box-shadow .15s;
+
+  &:hover {
+    border-color: var(--nm-terracotta-dark);
+    box-shadow: 0 1px 4px rgba(59, 42, 37, .12);
+  }
+}
+
+ds-truncatable .item-list-title, .item-list-title a, ds-item-search-result-list-element a.lead {
+  color: var(--nm-link);
+  font-weight: 600;
+}
+
+// Item badges ("Publication", "Open access"…)
+.badge.bg-info, .badge.text-bg-info {
+  background-color: var(--nm-teal) !important;
+}
+
+// Breadcrumbs sit on the white page under the header
+nav[aria-label='breadcrumb'] .breadcrumb {
+  font-size: .9rem;
+  padding-left: 0;
+}
+
+// Pagination and tabs: at least 24 x 24 px targets (WCAG 2.5.8)
+.pagination .page-link {
+  min-width: 2.25rem;
+  min-height: 2.25rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--nm-terracotta-dark);
+}
+.page-item.active .page-link {
+  background-color: var(--nm-terracotta-dark);
+  border-color: var(--nm-terracotta-dark);
+  color: #fff;
+}
+
+.visually-hidden-focusable:focus {
+  background: #fff;
+  padding: .5rem 1rem;
+  z-index: 2000;
+}

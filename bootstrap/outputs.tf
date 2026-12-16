@@ -14,3 +14,8 @@ output "github_actions_variables" {
     GCP_PROJECT_ID                 = var.project_id
   } : null
 }
+
+output "image_repository" {
+  description = "Artifact Registry path the UI image is pushed to (scripts/build_ui_image.sh)."
+  value       = "${google_artifact_registry_repository.images.location}-docker.pkg.dev/${var.project_id}/${google_artifact_registry_repository.images.repository_id}"
+}

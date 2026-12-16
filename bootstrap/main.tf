@@ -10,6 +10,8 @@ locals {
     "certificatemanager.googleapis.com",
     "logging.googleapis.com",
     "monitoring.googleapis.com",
+    "artifactregistry.googleapis.com", # UI image (images.tf)
+    "cloudbuild.googleapis.com",
   ]
 }
 

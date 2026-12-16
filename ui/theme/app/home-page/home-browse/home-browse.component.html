@@ -1,0 +1,66 @@
+@if (browse$ | async; as browse) {
+  <div class="nm-browse-grid" [class.no-topics]="browse.topics.length === 0">
+    <section class="nm-col" aria-labelledby="nm-series-title">
+      <h2 id="nm-series-title" class="nm-section-title">Browse by series</h2>
+      @if (browse.series.length > 0) {
+        <ul class="nm-cardgrid">
+          @for (card of browse.series; track card.id) {
+            <li>
+              <a class="nm-card" [routerLink]="card.route">
+                <span class="name">{{ card.name }}</span>
+                @if (card.count >= 0) {
+                  <span class="sub">{{ card.count | number }} {{ card.count === 1 ? 'publication' : 'publications' }}</span>
+                } @else if (card.description) {
+                  <span class="sub">{{ card.description }}</span>
+                }
+              </a>
+            </li>
+          }
+        </ul>
+      } @else {
+        <p class="nm-empty">Nothing has been published here yet.</p>
+      }
+      <ul class="nm-tiles nm-tiles-row">
+        <li>
+          <a class="nm-tile" routerLink="/browse/author">
+            <span class="nm-icon" aria-hidden="true"><span class="fas fa-user-pen"></span></span>
+            <span><span class="name">Authors A–Z</span><span class="sub">Everyone who wrote for the Bureau</span></span>
+          </a>
+        </li>
+        <li>
+          <a class="nm-tile" routerLink="/browse/dateissued">
+            <span class="nm-icon" aria-hidden="true"><span class="fas fa-calendar-days"></span></span>
+            <span><span class="name">By year</span><span class="sub">Since 1946</span></span>
+          </a>
+        </li>
+      </ul>
+      <a class="nm-more" routerLink="/community-list">All series and collections&nbsp;→</a>
+    </section>
+
+    @if (browse.topics.length > 0) {
+      <section class="nm-col" aria-labelledby="nm-topics-title">
+        <h2 id="nm-topics-title" class="nm-section-title">Explore by topic</h2>
+        <ul class="nm-tiles">
+          @for (card of browse.topics; track card.id) {
+            <li>
+              <a class="nm-tile topic" [routerLink]="card.route">
+                @if (card.logo | async; as logo) {
+                  <img [src]="logo" alt="" width="36" height="36"/>
+                } @else {
+                  <span class="nm-icon" aria-hidden="true"><span class="fas fa-mountain"></span></span>
+                }
+                <span>
+                  <span class="name">{{ card.name }}@if (card.count >= 0) {<span class="count">{{ card.count | number }}</span>}</span>
+                  @if (card.description) {
+                    <span class="sub">{{ card.description }}</span>
+                  }
+                </span>
+              </a>
+            </li>
+          }
+        </ul>
+        <a class="nm-more" routerLink="/browse/subject">All subjects&nbsp;→</a>
+      </section>
+    }
+  </div>
+}

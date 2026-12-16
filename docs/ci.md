@@ -1,12 +1,13 @@
 # CI and deploys
 
-Same pipeline as invenio-infra, without the image build and the coding-agent workflows.
+Same pipeline as invenio-infra, without the coding-agent workflows.
 
 | Workflow | When | What |
 |---|---|---|
 | `terraform.yml` | every PR and push to `main` | `fmt`, `validate` (no backend), `tflint`. No GCP access. |
 | `terraform-plan.yml` | PRs touching `envs/` or `modules/` | `terraform plan` against real state, in the job summary: platform, then app if the platform is unchanged. Waits for a reviewer (`terraform-plan-pr` environment): plan reads state, and state holds the DB password. |
-| `deploy.yml` | push to `main` touching `envs/` or `modules/`, or by hand | Plans both stacks, then waits for a reviewer (`production`) and applies. When the platform changes, the app is planned and applied after the platform apply instead, so the reviewed summary shows only the platform plan. |
+| `ui.yml` | PRs and pushes touching `ui/` | Builds the UI image with Docker (not pushed). No GCP access. |
+| `deploy.yml` | push to `main` touching `ui/`, `envs/` or `modules/`, or by hand | Plans both stacks, then waits for a reviewer (`production`) and applies. When the platform changes, the app is planned and applied after the platform apply instead, so the reviewed summary shows only the platform plan. When `ui/` changed (or `build_ui` is ticked on a manual run) it builds the UI image in Cloud Build before the app apply, applies with the new `ui_image_tag`, and writes the tag into the `dspace-tfvars-app` secret. |
 
 GitHub reaches GCP through Workload Identity Federation (`bootstrap/github_ci.tf`), no keys.
 The gitignored `terraform.tfvars` files live in Secret Manager as `dspace-tfvars-platform` and
