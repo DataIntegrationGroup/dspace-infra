@@ -51,6 +51,9 @@ scripts/
   check.sh            the one verification command (fmt, validate, tflint); CI runs the same
   ci_tfvars.sh        push/pull the gitignored tfvars to/from Secret Manager, where CI reads them
   ci_plan.sh          terraform plan for the CI workflows
+  seed_dspace.py      GeoInfo importer (see Seeding from GeoInfo)
+  run_seed_job.sh     run seed_dspace.py in the cluster as a Kubernetes Job
+  tests/              unit tests for the importer (fake DSpace REST API)
 docs/ci.md            CI/CD: workflows, GitHub and GCP setup
 ```
 
@@ -112,8 +115,93 @@ kubectl -n dspace exec -it deploy/dspace-backend -c dspace -- \
   /dspace/bin/dspace create-administrator -e you@example.edu -f First -l Last -c en
 ```
 
-It prompts for a password. Then log in at the site URL and create the top-level community
-and collections (for example one collection per GeoInfo series).
+It prompts for a password. Then load publications from GeoInfo (next section), which creates
+the communities and collections too.
+
+## Seeding from GeoInfo
+
+`scripts/seed_dspace.py` loads NMBGMR publications from [GeoInfo](https://geoinfo.nmt.edu/publications/)
+the way invenio-infra loads them into Invenio. It doesn't parse GeoInfo itself: it imports
+invenio-infra's `scripts/seed_geoinfo.py` at a pinned commit (downloaded once, checksum
+checked), so both sites get the same titles, authors, abstracts, DOIs, counties, quadrangles,
+map footprints and source corrections. It then writes them through the DSpace REST API as an
+administrator (DSpace has no personal access tokens, so it logs in with e-mail and password).
+
+What it creates (once; re-runs find them by name):
+
+```
+New Mexico Bureau of Geology and Mineral Resources     community, NMBGMR logo
+  Reports and Bulletins                                Open-file Reports, Bulletins, Circulars, Memoirs, Argon Reports
+  Geologic and Resource Maps                           Geologic Maps, Open-file Geologic Maps, Resource Maps
+  Water Resources                                      Hydrologic Reports, Groundwater Reports, Hydrogeologic Sheets
+  Journals and Magazines                               New Mexico Geology, Lite Geology, Earth Matters, Isochron/West
+  Guidebooks                                           Scenic Trips, Decision-Makers Field Guides
+  New Mexico Mineral Symposium                         Symposium Abstracts, Program and Abstracts Volumes
+  Topics                                               Hydrogeology & Water Resources, Petroleum & Energy,
+                                                       Mining & Mineral Resources, Geologic Mapping & Stratigraphy, Geothermal
+```
+
+Each publication is an item in its series' collection, mapped into the topic collections its
+title and abstract match (Invenio's topic keywords), with up to 5 files (`--max-files`, each up
+to `--max-file-mb` 250) in `ORIGINAL` and GeoInfo's cover in `THUMBNAIL`. Metadata:
+
+| Field | From GeoInfo |
+|---|---|
+| `dc.title` | title plus "(Open-file Report 615)"; journal articles keep their own title |
+| `dc.contributor.author` / `.editor` / `.other` | byline (editors marked), volume authors, co-publishers |
+| `dc.date.issued`, `dc.publisher`, `dc.type`, `dc.language.iso` | year (left out when GeoInfo has none), the Bureau, Technical Report / Book / Map / Article / Other, `en` |
+| `dc.description.abstract` | abstract, or a description generated from the catalog data |
+| `dc.relation.ispartofseries` | `Open-file Report;615` |
+| `dc.identifier.other` | the GeoInfo page (what re-runs match on) |
+| `dc.identifier.doi`, `.isbn`, `.issn` | Bureau DOI as `https://doi.org/...`, ISBNs, journal ISSN |
+| `oaire.citation.*`, `dc.relation.ispartof` | journal title, volume, issue, pages |
+| `dc.relation.replaces` / `.isreplacedby` / `.ispartof` / `.uri` | supersedes, superseded by, volume sets, companions and Data Repository datasets |
+| `dc.subject` | New Mexico, Geology, the series, counties, topics |
+| `dc.coverage.spatial`, `dcterms.spatial` | counties and quadrangles; the map footprint as WKT |
+| `dc.description`, `.tableofcontents`, `.sponsorship`, `dc.format.extent` | series notes, GIS notes, contents, STATEMAP funding, pages and scale |
+| `dc.rights`, `dc.rights.uri` | In Copyright - Educational Use Permitted (rightsstatements.org), as in Invenio |
+
+A field missing from the instance's metadata registry is left out with a warning. Not done
+yet, compared with Invenio: the Data Repository datasets as items of their own (they are
+links), the photo archive and the bibliography, and the data-services records.
+
+From Cloud Shell, after creating the administrator:
+
+```bash
+cd dspace-infra
+python3 scripts/seed_dspace.py --series ofr --count 3 --dry-run      # preview; writes nothing
+export DSPACE_URL=$(cd envs/prod/app && terraform output -raw url)
+export DSPACE_EMAIL=you@example.edu                                  # the administrator
+printf "DSpace password: "; read -rs DSPACE_PASSWORD; echo; export DSPACE_PASSWORD   # bash and zsh
+gcloud container clusters get-credentials dspace-prod --region us-west3   # once, for kubectl
+scripts/run_seed_job.sh                                              # 10 per series, in the cluster
+kubectl -n dspace logs -f job/geoinfo-seed
+```
+
+When the Job is done, make thumbnails for items without a cover and extract text for
+full-text search (DSpace's `filter-media`; it needs the assetstore, so it runs in the
+backend pod):
+
+```bash
+kubectl -n dspace exec deploy/dspace-backend -c dspace -- /dspace/bin/dspace filter-media
+```
+
+`python3 scripts/seed_dspace.py ...` with the same variables runs it from Cloud Shell instead
+(fine for a few items; the Job keeps going if the tab closes). Re-running never duplicates an
+item; one imported without its files gets them on the next run.
+
+| Option | What it does |
+|---|---|
+| `--series ofr,gm,...` / `--numbers 48,615` | limit to series / specific numbers (seed_geoinfo.py's series keys) |
+| `--count N` | evenly spaced sample of N per series (default 10; `--count 10000` for everything) |
+| `--update` | rewrite the metadata this script manages on items imported earlier; handles, dates and provenance stay |
+| `--structure-only` | create the communities and collections and map imported items into topics; no GeoInfo crawl |
+| `--no-files`, `--max-files 5`, `--max-file-mb 250` | metadata only / cap files per item / skip larger files |
+| `--dry-run` | print the metadata; needs no DSpace |
+
+Tests (a fake DSpace REST API; GeoInfo stubbed): `python3 -m unittest discover -s scripts/tests`.
+To move to a newer GeoInfo parser, change `INVENIO_INFRA_COMMIT` and `PARSER_SHA256` in the
+script.
 
 Tear down (stop the bill), from the repository root. The platform goes only if the app
 destroy succeeded:
@@ -151,9 +239,8 @@ billing report after the first month.
 
 ## Not done yet
 
-- Loading GeoInfo's publications. DSpace imports in bulk from Simple Archive Format
-  (`dspace import`) or CSV (batch metadata editing); the cleanup rules in invenio-infra's
-  GeoInfo importer apply here too.
+- The rest of what invenio-infra imports: Data Repository datasets as items, the photo
+  archive, the bibliography and the data-services records (see Seeding from GeoInfo).
 - Outgoing mail. `mail.admin` is set, but no SMTP server is, so password resets,
   registration and submission notices aren't delivered. Set `mail.server` and friends
   (credentials through Secret Manager) once there's a relay to use.
