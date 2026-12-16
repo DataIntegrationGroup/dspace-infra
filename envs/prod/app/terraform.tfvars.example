@@ -1,4 +1,4 @@
-state_bucket = "your-gcp-project-id-tfstate"
+state_bucket = "your-gcp-project-id-dspace-tfstate"
 
 # Name shown in the UI and to OAI-PMH harvesters.
 # site_name   = "NMBGMR Publications"          # the default

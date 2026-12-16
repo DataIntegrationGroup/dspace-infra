@@ -1,5 +1,5 @@
 variable "project_id" {
-  description = "GCP project that hosts DSpace. Give DSpace its own project: bootstrap names (state bucket, CI pool and service accounts) would collide with invenio-infra's."
+  description = "GCP project that hosts DSpace. It can be invenio-infra's project: every name here is prefixed with dspace so the two never collide."
   type        = string
 }
 
@@ -10,7 +10,7 @@ variable "region" {
 }
 
 variable "state_bucket_name" {
-  description = "Globally unique name for the Terraform state bucket. Defaults to <project_id>-tfstate."
+  description = "Globally unique name for the Terraform state bucket. Defaults to <project_id>-dspace-tfstate, so it never collides with invenio-infra's <project_id>-tfstate in a shared project."
   type        = string
   default     = null
 }

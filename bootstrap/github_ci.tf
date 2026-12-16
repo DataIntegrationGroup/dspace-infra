@@ -67,7 +67,7 @@ resource "google_iam_workload_identity_pool" "github" {
   count = local.ci_enabled ? 1 : 0
 
   project                   = var.project_id
-  workload_identity_pool_id = "github"
+  workload_identity_pool_id = "github-dspace"
   display_name              = "GitHub Actions"
 
   depends_on = [google_project_service.ci]
@@ -102,7 +102,7 @@ resource "google_service_account" "ci" {
   for_each = local.ci_enabled ? toset(["plan", "deploy"]) : toset([])
 
   project      = var.project_id
-  account_id   = "ci-${each.key}"
+  account_id   = "dspace-ci-${each.key}"
   display_name = "GitHub Actions: terraform ${each.key} (docs/ci.md)"
 }
 
@@ -134,7 +134,7 @@ resource "google_project_iam_custom_role" "ci_plan_k8s_secrets" {
   count = local.ci_enabled ? 1 : 0
 
   project     = var.project_id
-  role_id     = "ciPlanKubernetesSecrets"
+  role_id     = "dspaceCiPlanKubernetesSecrets"
   title       = "CI plan: read Kubernetes Secrets"
   permissions = ["container.secrets.get"]
 }

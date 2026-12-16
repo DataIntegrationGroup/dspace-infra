@@ -23,7 +23,7 @@ resource "google_project_service" "this" {
 
 resource "google_storage_bucket" "tfstate" {
   project                     = var.project_id
-  name                        = coalesce(var.state_bucket_name, "${var.project_id}-tfstate")
+  name                        = coalesce(var.state_bucket_name, "${var.project_id}-dspace-tfstate")
   location                    = var.region
   uniform_bucket_level_access = true
   public_access_prevention    = "enforced"

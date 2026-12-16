@@ -53,9 +53,10 @@ docs/ci.md            CI/CD: workflows, GitHub and GCP setup
 The platform and app stacks are separate because the Kubernetes provider needs a running
 cluster. The app stack reads platform outputs through `terraform_remote_state`.
 
-Use a GCP project of its own (not invenio-infra's): the bootstrap names (state bucket,
-Workload Identity pool, CI service accounts) would collide, and a separate project keeps the
-two bills apart.
+It can share a GCP project with invenio-infra. Every name it creates is prefixed with
+`dspace` (state bucket `<project>-dspace-tfstate`, VPC, cluster, database, IP, certificate,
+secrets, and the CI pool `github-dspace` and service accounts `dspace-ci-*`), so it never
+touches invenio-infra's resources or state. A project of its own keeps the bills apart.
 
 ## Quick test deploy (Cloud Shell)
 
@@ -74,14 +75,14 @@ terraform init && terraform apply
 
 # 2. platform (~20-25 min, mostly Cloud SQL + GKE)
 cd ../envs/prod
-echo "bucket = \"$PROJECT_ID-tfstate\"" > backend.hcl
+echo "bucket = \"$PROJECT_ID-dspace-tfstate\"" > backend.hcl
 cd platform
 sed "s/your-gcp-project-id/$PROJECT_ID/" test.tfvars.example > terraform.tfvars
 terraform init -backend-config=../backend.hcl && terraform apply
 
 # 3. app (first start creates the database tables; allow ~10 min)
 cd ../app
-echo "state_bucket = \"$PROJECT_ID-tfstate\"" > terraform.tfvars
+echo "state_bucket = \"$PROJECT_ID-dspace-tfstate\"" > terraform.tfvars
 terraform init -backend-config=../backend.hcl && terraform apply
 terraform output url
 ```
