@@ -16,6 +16,7 @@ InvenioRDM site (`ui/`).
 | Angular UI (`ui/`: dspace-angular with the NMBGMR theme, server-side rendered) | GKE Autopilot, 1 pod. Image built by Cloud Build into Artifact Registry |
 | REST API, OAI-PMH (`dspace/dspace`) | GKE Autopilot, 1 pod; DB migrations run in an init container on every start. Uploads up to 2 GB |
 | OAI-PMH index refresh | Kubernetes CronJob, `dspace oai import` hourly |
+| Thumbnails, full-text extraction, file cleanup | `jobs` container in the backend pod (it needs the assetstore disk): `dspace filter-media` hourly, `dspace cleanup` weekly |
 | Solr (`dspace/dspace-solr`) | GKE Autopilot StatefulSet, 1 pod, persistent disk |
 | PostgreSQL | Cloud SQL for PostgreSQL 16, private IP, point-in-time recovery |
 | Uploaded files (assetstore) | Persistent disk (`pd-balanced`, 250 GiB by default) mounted in the backend |
@@ -178,12 +179,13 @@ scripts/run_seed_job.sh                                              # 10 per se
 kubectl -n dspace logs -f job/geoinfo-seed
 ```
 
-When the Job is done, make thumbnails for items without a cover and extract text for
-full-text search (DSpace's `filter-media`; it needs the assetstore, so it runs in the
-backend pod):
+Thumbnails (for items without a GeoInfo cover) and the text for full-text search come
+from DSpace's `filter-media`, which the backend pod's `jobs` container runs every hour. To
+get them right after a seed instead of waiting:
 
 ```bash
-kubectl -n dspace exec deploy/dspace-backend -c dspace -- /dspace/bin/dspace filter-media
+kubectl -n dspace exec deploy/dspace-backend -c jobs -- /dspace/bin/dspace filter-media
+kubectl -n dspace logs deploy/dspace-backend -c jobs     # the scheduled runs
 ```
 
 `python3 scripts/seed_dspace.py ...` with the same variables runs it from Cloud Shell instead
@@ -232,7 +234,7 @@ upgrades also need a full reindex (`kubectl -n dspace exec deploy/dspace-backend
 ## Cost
 
 A rough estimate at list prices, before egress and bot traffic: about $250 to $400 a month.
-The largest parts are Cloud SQL (`db-custom-2-7680`), the GKE pods (about 2 vCPU and 6 GiB
+The largest parts are Cloud SQL (`db-custom-2-7680`), the GKE pods (about 2.25 vCPU and 7 GiB
 requested in total), the Autopilot cluster fee if the billing account's free cluster is
 already used, about 270 GiB of persistent disk, and the load balancer. Check against the
 billing report after the first month.
@@ -244,10 +246,7 @@ billing report after the first month.
 - Outgoing mail. `mail.admin` is set, but no SMTP server is, so password resets,
   registration and submission notices aren't delivered. Set `mail.server` and friends
   (credentials through Secret Manager) once there's a relay to use.
-- Scheduled tasks other than the OAI import: `filter-media` (thumbnails and full-text
-  extraction for search), subscription e-mails and `cleanup`. `filter-media` needs the
-  assetstore disk, so it has to run in the backend pod (for example `kubectl exec`) until
-  files move to object storage.
+- Subscription e-mails (`dspace subscription-send`), which need outgoing mail first.
 - Login through Authentik (DSpace supports OpenID Connect).
 - DOI registration with DataCite (DSpace has a DataCite DOI provider).
 - Bot defense: Cloud Armor, rate limits and budget alerts, as in section 9 of the invenio-infra

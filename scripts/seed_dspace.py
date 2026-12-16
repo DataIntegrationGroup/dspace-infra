@@ -17,8 +17,8 @@ through the REST API (/server/api):
 Each publication is an item in its series' collection, also mapped into the topic
 collections its title and abstract match (the same keywords as Invenio's topic communities).
 Its files go in the ORIGINAL bundle and GeoInfo's cover image in THUMBNAIL, named so DSpace
-shows it as the item's thumbnail. Run `dspace filter-media` afterwards for full-text search
-(README, "Seeding from GeoInfo").
+shows it as the item's thumbnail. The backend's hourly `dspace filter-media` adds the rest of
+the thumbnails and the text for full-text search (README, "Seeding from GeoInfo").
 
 Standard library only. Needs a DSpace administrator's e-mail and password (DSpace has no
 personal access tokens). Polite: one request per second to geoinfo.nmt.edu.
@@ -691,8 +691,8 @@ def main():
     print(f"\ndone: {totals.get('created', 0)} {verb}, {totals.get('updated', 0)} updated, "
           f"{totals.get('skipped', 0)} already imported, {totals.get('failed', 0)} failed")
     if not args.dry_run and totals.get("created", 0) + totals.get("updated", 0):
-        print("Next, for thumbnails and full-text search (README, \"Seeding from GeoInfo\"):\n"
-              "  kubectl -n dspace exec deploy/dspace-backend -c dspace -- /dspace/bin/dspace filter-media")
+        print("Thumbnails and full-text search follow within the hour. To make them now:\n"
+              "  kubectl -n dspace exec deploy/dspace-backend -c jobs -- /dspace/bin/dspace filter-media")
 
 
 if __name__ == "__main__":

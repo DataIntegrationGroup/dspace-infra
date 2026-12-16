@@ -15,3 +15,8 @@ state_bucket = "your-gcp-project-id-dspace-tfstate"
 
 # Disk for uploaded files. Can be raised later (never lowered).
 # assetstore_size = "250Gi"
+
+# Scheduled tasks in the backend pod's jobs container: filter-media (thumbnails, full text)
+# and cleanup (files of deleted bitstreams).
+# media_filter_interval_minutes = 60
+# cleanup_interval_days         = 7

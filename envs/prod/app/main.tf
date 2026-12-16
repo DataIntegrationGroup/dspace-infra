@@ -358,6 +358,74 @@ resource "kubernetes_deployment_v1" "backend" {
           }
         }
 
+        # Scheduled tasks that read or write the assetstore. They can't be CronJobs: the disk
+        # is ReadWriteOnce and already attached to this pod. A container of their own (not
+        # `kubectl exec` into the API's) keeps their memory apart from Tomcat's, so a large
+        # PDF can't get the API killed. Invenio runs its equivalents in Celery beat.
+        #   filter-media  thumbnails (PDF first page) and text for full-text search, for
+        #                 files that don't have them yet; cheap when there's nothing new
+        #   cleanup       removes the files of deleted bitstreams from the disk
+        # Sitemaps and the Solr/database resync are already scheduled inside the API
+        # (sitemap.cron, solr-database-resync.cron in dspace.cfg).
+        # Logs: kubectl -n dspace logs deploy/dspace-backend -c jobs
+        container {
+          name    = "jobs"
+          image   = var.backend_image
+          command = ["/bin/bash", "-c"]
+          args = [<<-EOT
+            set -u
+            run() {
+              echo "$(date -u +%FT%TZ) start: $*"
+              /dspace/bin/dspace "$@"
+              rc=$?
+              echo "$(date -u +%FT%TZ) $1 exited $rc"
+            }
+            # Let the API finish starting (Hibernate and Solr warm-up) before the first run.
+            sleep 600
+            n=0
+            while true; do
+              run filter-media
+              if [ $((n % CLEANUP_EVERY)) -eq 0 ]; then run cleanup; fi
+              n=$((n + 1))
+              sleep $((INTERVAL_MINUTES * 60))
+            done
+          EOT
+          ]
+
+          dynamic "env" {
+            # The CLI reads JAVA_OPTS. Clear the API's JDK_JAVA_OPTIONS (its 2 GB heap).
+            for_each = merge(local.backend_env, {
+              JDK_JAVA_OPTIONS = ""
+              JAVA_OPTS        = "-Xmx${var.jobs_java_heap} -Dfile.encoding=UTF-8"
+              INTERVAL_MINUTES = tostring(var.media_filter_interval_minutes)
+              CLEANUP_EVERY    = tostring(ceil(var.cleanup_interval_days * 24 * 60 / var.media_filter_interval_minutes))
+            })
+            content {
+              name  = env.key
+              value = env.value
+            }
+          }
+          env {
+            name = "db__P__password"
+            value_from {
+              secret_key_ref {
+                name = kubernetes_secret_v1.db.metadata[0].name
+                key  = "password"
+              }
+            }
+          }
+
+          resources {
+            requests = var.jobs_resources
+            limits   = var.jobs_resources
+          }
+
+          volume_mount {
+            name       = "assetstore"
+            mount_path = "/dspace/assetstore"
+          }
+        }
+
         volume {
           name = "assetstore"
           persistent_volume_claim {

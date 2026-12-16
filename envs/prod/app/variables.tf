@@ -122,3 +122,34 @@ variable "upload_timeout_sec" {
   type        = number
   default     = 900
 }
+
+variable "media_filter_interval_minutes" {
+  description = "Minutes between runs of `dspace filter-media` (thumbnails and full-text extraction) in the backend pod's jobs container. New uploads get a thumbnail within this time."
+  type        = number
+  default     = 60
+  validation {
+    condition     = var.media_filter_interval_minutes >= 5
+    error_message = "media_filter_interval_minutes must be at least 5."
+  }
+}
+
+variable "cleanup_interval_days" {
+  description = "Days between runs of `dspace cleanup`, which deletes the files of deleted bitstreams from the assetstore."
+  type        = number
+  default     = 7
+}
+
+variable "jobs_resources" {
+  description = "CPU and memory for the backend pod's jobs container (filter-media, cleanup). Billed all the time on Autopilot."
+  type = object({
+    cpu    = string
+    memory = string
+  })
+  default = { cpu = "250m", memory = "1Gi" }
+}
+
+variable "jobs_java_heap" {
+  description = "Java heap for the scheduled DSpace commands. Leave about 256 MiB of jobs_resources.memory for everything else."
+  type        = string
+  default     = "768m"
+}
