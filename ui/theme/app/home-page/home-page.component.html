@@ -1,0 +1,23 @@
+<!-- NMBGMR home page (layout of the Invenio front page): hero with search, then the ways in
+     on a sand band (series and topics, see home-browse), then the most recent additions. -->
+@if (homeHeaderMetadataValue$ | async; as homeHeaderMetadataValue) {
+  <div class="container home-header">
+    <ds-markdown-viewer [value]="homeHeaderMetadataValue"></ds-markdown-viewer>
+  </div>
+}
+
+<ds-home-coar></ds-home-coar>
+<ds-home-news></ds-home-news>
+
+<div class="nm-waysin">
+  <div class="container">
+    <ds-nm-home-browse></ds-nm-home-browse>
+  </div>
+</div>
+
+@if (recentSubmissionspageSize > 0) {
+  <div class="container nm-recent">
+    <ds-recent-item-list></ds-recent-item-list>
+  </div>
+}
+<ds-suggestions-popup></ds-suggestions-popup>

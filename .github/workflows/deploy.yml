@@ -3,24 +3,36 @@ name: deploy
 # main -> production. docs/ci.md
 #
 #   plan    (environment terraform-plan, ci-plan)  plan both stacks, show them in the summary
-#   deploy  (environment production, ci-deploy)    waits for a reviewer, then applies the
-#                                                  stacks whose plan had changes, platform first
+#   deploy  (environment production, ci-deploy)    waits for a reviewer, then:
+#             1. apply platform, if its plan had changes
+#             2. build the UI image in Cloud Build (scripts/build_ui_image.sh), if ui/ changed
+#             3. apply app with that ui_image_tag (or the running one)
+#             4. write the new ui_image_tag back to the dspace-tfvars-app secret, so local
+#                applies after `scripts/ci_tfvars.sh pull app` don't roll the UI back
 #
 # When the platform changes, the app is not planned in "plan" (it reads platform outputs,
 # which are about to change); the deploy job plans and applies it after the platform.
 #
-# DSpace runs the upstream images, so there is no image build: a DSpace upgrade is a change
-# to the image variables in envs/prod/app.
+# The backend and Solr run the upstream images: a DSpace upgrade is a change to the image
+# variables in envs/prod/app. The UI is our own image (ui/, the NMBGMR theme). The app plan in
+# "plan" uses the running ui_image_tag: a new image's tag is not known until it is built, so a
+# changed ui/ shows up there as "no change".
 
 on:
   push:
     branches: [main]
     paths:
+      - ui/**
       - envs/**
       - modules/**
       - .github/workflows/deploy.yml
       - .github/actions/terraform-gcp/**
   workflow_dispatch:
+    inputs:
+      build_ui:
+        description: Build and roll out a new UI image even if ui/ did not change
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -45,8 +57,29 @@ jobs:
     outputs:
       platform: ${{ steps.platform.outputs.changed }}
       app: ${{ steps.app.outputs.changed }}
+      ui: ${{ steps.ui.outputs.changed }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: ui/ changed?
+        id: ui
+        env:
+          BEFORE: ${{ github.event.before }}
+          FORCE: ${{ inputs.build_ui }}
+        run: |
+          if [ "$FORCE" = true ]; then
+            changed=true
+          elif [ -z "$BEFORE" ] || ! git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
+            changed=false   # dispatch without build_ui, or an unknown base: don't build
+          elif git diff --quiet "$BEFORE" HEAD -- ui; then
+            changed=false
+          else
+            changed=true
+          fi
+          echo "changed=$changed" >> "$GITHUB_OUTPUT"
+          echo "### ui image: build = $changed" >> "$GITHUB_STEP_SUMMARY"
 
       - uses: ./.github/actions/terraform-gcp
         with:
@@ -71,7 +104,9 @@ jobs:
         id: app
         if: steps.platform.outputs.changed == 'false'
         working-directory: envs/prod/app
-        run: ../../../scripts/ci_plan.sh app
+        run: |
+          tag=$(terraform output -raw ui_image_tag 2>/dev/null || true)
+          ../../../scripts/ci_plan.sh app ${tag:+-var "ui_image_tag=$tag"}
 
       - name: app plan deferred
         if: steps.platform.outputs.changed == 'true'
@@ -81,12 +116,12 @@ jobs:
 
   deploy:
     needs: plan
-    if: needs.plan.outputs.platform == 'true' || needs.plan.outputs.app == 'true'
+    if: needs.plan.outputs.platform == 'true' || needs.plan.outputs.app == 'true' || needs.plan.outputs.ui == 'true'
     runs-on: ubuntu-latest
     environment:
       name: production
       url: ${{ steps.url.outputs.url }}
-    timeout-minutes: 90
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
 
@@ -100,6 +135,19 @@ jobs:
         working-directory: envs/prod/platform
         run: terraform apply -input=false -auto-approve
 
+      - name: build UI image (Cloud Build)
+        id: build
+        if: needs.plan.outputs.ui == 'true'
+        env:
+          PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
+        run: |
+          log=$(mktemp)
+          scripts/build_ui_image.sh 2>&1 | tee "$log"
+          tag=$(sed -n 's/^  ui_image_tag = "\(.*\)"$/\1/p' "$log" | tail -1)
+          [ -n "$tag" ] || { echo "::error::No image tag in the build output"; exit 1; }
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "### ui image: built \`$tag\`" >> "$GITHUB_STEP_SUMMARY"
+
       - uses: ./.github/actions/terraform-gcp
         with:
           stack: app
@@ -108,7 +156,25 @@ jobs:
       # Always applied after a platform change too: the app reads platform outputs.
       - name: apply app
         working-directory: envs/prod/app
-        run: terraform apply -input=false -auto-approve
+        env:
+          NEW_TAG: ${{ steps.build.outputs.tag }}
+        run: |
+          tag=${NEW_TAG:-$(terraform output -raw ui_image_tag 2>/dev/null || true)}
+          terraform apply -input=false -auto-approve ${tag:+-var "ui_image_tag=$tag"}
+          echo "### app: applied with ui_image_tag \`${tag:-<from tfvars>}\`" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: record ui_image_tag in the tfvars secret
+        if: steps.build.outputs.tag != ''
+        env:
+          TAG: ${{ steps.build.outputs.tag }}
+        run: |
+          f=envs/prod/app/terraform.tfvars
+          if grep -q '^ui_image_tag *=' "$f"; then
+            sed -i "s/^ui_image_tag *=.*/ui_image_tag = \"$TAG\"/" "$f"
+          else
+            printf 'ui_image_tag = "%s"\n' "$TAG" >> "$f"
+          fi
+          gcloud secrets versions add dspace-tfvars-app --project "$GCP_PROJECT_ID" --data-file "$f"
 
       - name: site URL
         id: url

@@ -1,0 +1,53 @@
+// CSS variables for the NMBGMR theme. Sass brand variables come from
+// _theme_sass_variable_overrides.scss.
+
+:root {
+  --nm-terracotta: #{$nm-terracotta};
+  --nm-terracotta-dark: #{$nm-terracotta-dark};
+  --nm-rust: #{$nm-rust};
+  --nm-sand: #{$nm-sand};
+  --nm-sand-border: #{$nm-sand-border};
+  --nm-page: #{$nm-page};
+  --nm-teal: #{$nm-teal};
+  --nm-link: #{$nm-link};
+  --nm-ink: #{$nm-ink};
+
+  @include media-breakpoint-up(md) {
+    --ds-header-logo-height: 36px;
+    --ds-header-height: 72px;
+  }
+  @include media-breakpoint-down(sm) {
+    --ds-header-logo-height: 30px;
+    --ds-header-height: 64px;
+  }
+
+  // White header with dark text, like the Invenio site (DSpace's default is a gray bar)
+  --ds-header-bg: #fff;
+  --ds-header-icon-color: #{$nm-ink};
+  --ds-header-icon-color-hover: #{$nm-terracotta-dark};
+  --ds-navbar-bg: #fff;
+  --ds-navbar-link-color: #{$nm-ink};
+  --ds-navbar-link-color-hover: #{$nm-terracotta-dark};
+  --ds-expandable-navbar-bg: #fff;
+  --ds-expandable-navbar-link-color: #{$nm-ink};
+  --ds-expandable-navbar-link-color-hover: #{$nm-terracotta-dark};
+
+  --ds-header-navbar-border-bottom-height: 1px;
+  --ds-expandable-navbar-border-top-color: #fff;
+  --ds-expandable-navbar-border-top-height: 0;
+  --ds-expandable-navbar-padding-top: 0;
+
+  // Footer: light sandstone body, dark terracotta bar (as the Invenio footer)
+  --ds-footer-bg: #{$nm-sand};
+  --ds-footer-border: 0;
+  --ds-footer-padding: 0;
+  --ds-footer-padding-bottom: 0;
+  --ds-footer-logo-height: 36px;
+  --ds-top-footer-bg: #{$nm-sand};
+  --ds-bottom-footer-bg: #{$nm-rust};
+
+  --ds-breadcrumb-bg: transparent;
+
+  --ds-item-page-img-field-default-inline-height: 24px;
+  --ds-item-page-img-field-ror-inline-height: var(--ds-item-page-img-field-default-inline-height);
+}

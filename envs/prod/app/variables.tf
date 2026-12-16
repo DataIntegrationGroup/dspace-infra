@@ -23,9 +23,19 @@ variable "solr_image" {
 }
 
 variable "frontend_image" {
-  description = "DSpace Angular UI image. Use a -dist tag (production build)."
+  description = "Stock DSpace Angular UI image (a -dist tag), used while ui_image_tag is empty."
   type        = string
   default     = "docker.io/dspace/dspace-angular:dspace-10.1-dist"
+}
+
+variable "ui_image_tag" {
+  description = <<-EOT
+    Tag of the NMBGMR UI image (ui/: the dspace-angular build with the NMBGMR theme) in the
+    project's "dspace" Artifact Registry repository, as printed by scripts/build_ui_image.sh.
+    Empty runs the stock frontend_image instead.
+  EOT
+  type        = string
+  default     = ""
 }
 
 variable "site_name" {

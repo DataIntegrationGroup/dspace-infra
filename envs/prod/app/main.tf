@@ -17,6 +17,14 @@ locals {
 
   labels = { "app.kubernetes.io/part-of" = "dspace" }
 
+  # The NMBGMR UI image (bootstrap/images.tf, scripts/build_ui_image.sh) once one is built,
+  # otherwise the stock upstream image.
+  frontend_image = (
+    var.ui_image_tag != ""
+    ? "${local.platform.region}-docker.pkg.dev/${local.platform.project_id}/dspace/dspace-angular-nmbgmr:${var.ui_image_tag}"
+    : var.frontend_image
+  )
+
   # dspace.cfg settings as environment variables: "." is __P__ and "-" is __D__
   # (https://github.com/DSpace/DSpace/blob/main/dspace/config/config-definition.xml).
   backend_env = {
@@ -407,7 +415,7 @@ resource "kubernetes_deployment_v1" "frontend" {
       spec {
         container {
           name  = "angular"
-          image = var.frontend_image
+          image = local.frontend_image
 
           # The image starts PM2 with one worker per node CPU, not per pod CPU, and they
           # share the pod's memory. One Node process fits the pod's budget.

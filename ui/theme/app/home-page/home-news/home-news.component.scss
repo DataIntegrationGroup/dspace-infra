@@ -1,0 +1,146 @@
+:host {
+  display: block;
+}
+
+.nm-hero {
+  position: relative;
+  color: #fff;
+  padding: 2.75rem 0 3rem;
+  margin-top: calc(-1 * var(--ds-content-spacing, 0px));
+  background-color: #3a1810;
+  background-image:
+    linear-gradient(90deg, rgba(58, 24, 16, .9) 0%, rgba(58, 24, 16, .72) 42%, rgba(58, 24, 16, .1) 78%),
+    url('/assets/nmbgmr/images/hero-san-ysidro-1506.jpg');
+  background-image:
+    linear-gradient(90deg, rgba(58, 24, 16, .9) 0%, rgba(58, 24, 16, .72) 42%, rgba(58, 24, 16, .1) 78%),
+    image-set(url('/assets/nmbgmr/images/hero-san-ysidro-1506.webp') type('image/webp'),
+              url('/assets/nmbgmr/images/hero-san-ysidro-1506.jpg') type('image/jpeg'));
+  background-size: cover;
+  background-position: right 40%;
+  background-repeat: no-repeat;
+
+  @include media-breakpoint-down(md) {
+    padding: 2rem 0 2.75rem;
+    background-image:
+      linear-gradient(180deg, rgba(58, 24, 16, .78) 0%, rgba(58, 24, 16, .85) 100%),
+      url('/assets/nmbgmr/images/hero-san-ysidro-800.jpg');
+    background-image:
+      linear-gradient(180deg, rgba(58, 24, 16, .78) 0%, rgba(58, 24, 16, .85) 100%),
+      image-set(url('/assets/nmbgmr/images/hero-san-ysidro-800.webp') type('image/webp'),
+                url('/assets/nmbgmr/images/hero-san-ysidro-800.jpg') type('image/jpeg'));
+    background-position: 70% center;
+  }
+}
+
+.nm-hero-inner > * {
+  max-width: 46rem;
+}
+
+.eyebrow {
+  color: #fbe3d9;
+  text-transform: uppercase;
+  letter-spacing: .12em;
+  font-size: .85rem;
+  margin-bottom: .4rem;
+}
+
+h1.nm-hero-title {
+  color: #fff;
+  font-size: 2.8rem;
+  font-weight: 700;
+  margin: 0 0 .6rem;
+
+  @include media-breakpoint-down(md) {
+    font-size: 1.75rem;
+  }
+}
+
+.subtitle {
+  font-size: 1.15rem;
+  max-width: 36rem;
+  margin: 0 0 1.75rem;
+  opacity: .95;
+
+  @include media-breakpoint-down(md) {
+    font-size: 1rem;
+  }
+}
+
+// The stock search form, sized up: a big white input with a teal search button
+.nm-hero-search ::ng-deep {
+  form {
+    margin-bottom: 0;
+  }
+
+  .input-group {
+    box-shadow: 0 2px 10px rgba(0, 0, 0, .25);
+  }
+
+  input.form-control {
+    height: 3.4rem;
+    font-size: 1.15rem;
+    border: 0;
+    border-radius: .25rem 0 0 .25rem;
+    padding: 0 1.1rem;
+  }
+
+  .scope-button {
+    height: 3.4rem;
+    background: #fff;
+    border: 0;
+    border-right: 1px solid #e6d6cd;
+  }
+
+  button.search-button {
+    min-width: 4.25rem;
+    height: 3.4rem;
+    background: var(--nm-teal);
+    border-color: var(--nm-teal);
+    color: #fff;
+    font-size: 1.2rem;
+
+    &:hover, &:focus {
+      background: #155459;
+      border-color: #155459;
+    }
+  }
+}
+
+.nm-hero-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .4rem 1.75rem;
+  margin: 1.1rem 0 0;
+
+  a {
+    color: #fff;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    white-space: nowrap;
+
+    &:hover, &:focus {
+      color: #fbe3d9;
+    }
+  }
+
+  @include media-breakpoint-down(md) {
+    flex-direction: column;
+  }
+}
+
+.nm-hero-credit {
+  position: absolute;
+  right: .9rem;
+  bottom: .5rem;
+  font-size: .72rem;
+  color: rgba(255, 255, 255, .85);
+
+  @include media-breakpoint-down(md) {
+    display: none;
+  }
+}
+
+.subtitle ::ng-deep a {
+  color: #fff;
+  text-decoration: underline;
+}

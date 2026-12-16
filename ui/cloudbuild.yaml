@@ -1,0 +1,18 @@
+# Cloud Build: build the NMBGMR DSpace UI image and push it to Artifact Registry.
+# Run via scripts/build_ui_image.sh, which sets the substitutions.
+steps:
+  - name: gcr.io/cloud-builders/docker
+    env: ["DOCKER_BUILDKIT=1"]
+    args:
+      - build
+      - --tag=${_IMAGE}:${_TAG}
+      - .
+images:
+  - ${_IMAGE}:${_TAG}
+substitutions:
+  _IMAGE: ""
+  _TAG: ""
+options:
+  machineType: E2_HIGHCPU_8      # the Angular production build needs ~4 GB and all the CPU it gets
+  logging: CLOUD_LOGGING_ONLY    # required with a user-specified build service account
+timeout: 3600s

@@ -9,5 +9,9 @@ state_bucket = "your-gcp-project-id-dspace-tfstate"
 # solr_image     = "docker.io/dspace/dspace-solr:dspace-10.2"
 # frontend_image = "docker.io/dspace/dspace-angular:dspace-10.1-dist"
 
+# NMBGMR-themed UI (ui/). Build it with scripts/build_ui_image.sh and paste the tag it prints.
+# Empty (the default) runs the stock frontend_image above.
+# ui_image_tag = "20261216-1800-abc1234"
+
 # Disk for uploaded files. Can be raised later (never lowered).
 # assetstore_size = "250Gi"

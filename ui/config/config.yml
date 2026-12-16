@@ -1,0 +1,41 @@
+# DSpace Angular settings baked into the NMBGMR UI image (/app/config/config.yml). Anything
+# that differs per deployment (UI and REST URLs) comes from DSPACE_* environment variables
+# set in envs/prod/app/main.tf, which override this file.
+
+# The NMBGMR theme on every page. Its favicons replace DSpace's.
+themes:
+  - name: nmbgmr
+    prefetch: true
+    headTags:
+      - tagName: link
+        attributes:
+          rel: icon
+          href: assets/nmbgmr/images/favicons/favicon.ico
+          sizes: any
+      - tagName: link
+        attributes:
+          rel: icon
+          href: assets/nmbgmr/images/favicons/icon-192.png
+          type: image/png
+      - tagName: link
+        attributes:
+          rel: apple-touch-icon
+          href: assets/nmbgmr/images/favicons/apple-touch-icon.png
+      - tagName: meta
+        attributes:
+          name: theme-color
+          content: '#a34a36'
+
+homePage:
+  recentSubmissions:
+    pageSize: 6
+    sortField: 'dc.date.accessioned'
+  topLevelCommunityList:
+    pageSize: 20
+  showDiscoverFilters: false
+
+# English only, as the Invenio site
+languages:
+  - code: en
+    label: English
+    active: true

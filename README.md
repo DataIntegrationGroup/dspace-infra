@@ -5,14 +5,15 @@ Google Cloud, as a replacement for the publications part of NMBGMR's GeoInfo sit
 
 It follows [invenio-infra](https://github.com/DataIntegrationGroup/invenio-infra): the same
 GCP building blocks, the same two-stack Terraform layout, and the same CI. The difference is
-the application: DSpace runs from the project's upstream Docker images, so there is no custom
-image to build and no Helm chart.
+the application: the backend and Solr run DSpace's upstream Docker images, and there is no Helm
+chart. The one image built here is the UI: dspace-angular with an NMBGMR theme that matches the
+InvenioRDM site (`ui/`).
 
 ## Architecture
 
 | Component | Runs on |
 |---|---|
-| Angular UI (`dspace/dspace-angular`, server-side rendered) | GKE Autopilot, 1 pod |
+| Angular UI (`ui/`: dspace-angular with the NMBGMR theme, server-side rendered) | GKE Autopilot, 1 pod. Image built by Cloud Build into Artifact Registry |
 | REST API, OAI-PMH (`dspace/dspace`) | GKE Autopilot, 1 pod; DB migrations run in an init container on every start. Uploads up to 2 GB |
 | OAI-PMH index refresh | Kubernetes CronJob, `dspace oai import` hourly |
 | Solr (`dspace/dspace-solr`) | GKE Autopilot StatefulSet, 1 pod, persistent disk |
@@ -27,15 +28,16 @@ One hostname serves everything: `/server` goes to the REST API, every other path
 The disks use the `dspace-retain` storage class, so deleting the claim (or the whole app
 stack) leaves the Compute Engine disk behind instead of deleting your files and indexes.
 
-Not included, compared with invenio-infra: Redis and RabbitMQ (DSpace doesn't use them), an
-Artifact Registry and Cloud Build (no custom image), and a Cloud Storage bucket for files.
+Not included, compared with invenio-infra: Redis and RabbitMQ (DSpace doesn't use them) and a
+Cloud Storage bucket for files.
 DSpace can store files in S3, but its S3 client and Google's S3-compatible API have not been
 tested together here, so files stay on a disk for now.
 
 ## Layout
 
 ```
-bootstrap/            One-time: enable APIs, create the Terraform state bucket, CI identities
+bootstrap/            One-time: enable APIs, create the Terraform state bucket, CI identities,
+                      Artifact Registry and the image builder (images.tf)
 modules/
   network/            VPC, subnet with pod/service ranges, Cloud NAT, private service access
   gke/                GKE Autopilot cluster (Gateway API)
@@ -43,7 +45,9 @@ modules/
 envs/prod/
   platform/           GCP resources (state prefix: prod/platform)
   app/                Kubernetes: DSpace backend, UI, Solr, Gateway (state prefix: prod/app)
+ui/                   The NMBGMR UI image: dspace-angular theme, config, Cloud Build (ui/README.md)
 scripts/
+  build_ui_image.sh   build ui/ in Cloud Build, push to Artifact Registry, print the tag
   check.sh            the one verification command (fmt, validate, tflint); CI runs the same
   ci_tfvars.sh        push/pull the gitignored tfvars to/from Secret Manager, where CI reads them
   ci_plan.sh          terraform plan for the CI workflows
@@ -92,6 +96,16 @@ terraform output url
 
 The certificate takes 15-60 minutes to go active after the app apply. Until then, HTTPS fails
 with an SSL error.
+
+The site starts with DSpace's stock UI. To switch to the NMBGMR theme, build the UI image and
+apply again with its tag (`ui/README.md`):
+
+```bash
+cd ../../..   # repository root
+scripts/build_ui_image.sh                       # ~15-20 min; prints ui_image_tag = "..."
+echo 'ui_image_tag = "<tag it printed>"' >> envs/prod/app/terraform.tfvars
+(cd envs/prod/app && terraform apply)
+```
 
 Create the first administrator:
 
@@ -207,8 +221,9 @@ you're sure.
 
 ## Upgrading DSpace
 
-Change `backend_image`, `solr_image` and `frontend_image` in `envs/prod/app` (variables or
-tfvars) and merge. The backend's init container runs `dspace database migrate` before the new
+Change `backend_image` and `solr_image` in `envs/prod/app` (variables or tfvars), and
+`DSPACE_ANGULAR_VERSION` in `ui/Dockerfile` (or `frontend_image`, if you run the stock UI), and
+merge. The backend's init container runs `dspace database migrate` before the new
 version starts, and Solr copies the new release's core configuration on start. Read the
 [release notes](https://wiki.lyrasis.org/display/DSDOC10x/Upgrading+DSpace) first: some
 upgrades also need a full reindex (`kubectl -n dspace exec deploy/dspace-backend -c dspace --

@@ -28,6 +28,8 @@ locals {
   # grant itself more or touch unrelated resources. The stacks manage no IAM, service
   # accounts or buckets (state access is the bucket binding below). secretmanager.admin
   # creates the DB password secret. The production environment's reviewers are the control.
+  # The UI image build's grants (Cloud Build, the builder account, the source bucket) are in
+  # images.tf, each on the one resource it needs.
   ci_deploy_roles = [
     "roles/compute.networkAdmin",            # VPC, subnet, router, NAT, PSA range, global IP
     "roles/servicenetworking.networksAdmin", # private service access peering
