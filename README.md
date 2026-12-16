@@ -158,7 +158,8 @@ cd dspace-infra
 python3 scripts/seed_dspace.py --series ofr --count 3 --dry-run      # preview; writes nothing
 export DSPACE_URL=$(cd envs/prod/app && terraform output -raw url)
 export DSPACE_EMAIL=you@example.edu                                  # the administrator
-read -rsp "DSpace password: " DSPACE_PASSWORD && export DSPACE_PASSWORD && echo
+printf "DSpace password: "; read -rs DSPACE_PASSWORD; echo; export DSPACE_PASSWORD   # bash and zsh
+gcloud container clusters get-credentials dspace-prod --region us-west3   # once, for kubectl
 scripts/run_seed_job.sh                                              # 10 per series, in the cluster
 kubectl -n dspace logs -f job/geoinfo-seed
 ```

@@ -25,7 +25,7 @@ personal access tokens). Polite: one request per second to geoinfo.nmt.edu.
 
     python3 scripts/seed_dspace.py --count 3 --dry-run          # preview; needs no DSpace
     export DSPACE_URL=https://136-110-240-13.sslip.io DSPACE_EMAIL=you@nmt.edu
-    read -rs DSPACE_PASSWORD && export DSPACE_PASSWORD
+    printf "DSpace password: "; read -rs DSPACE_PASSWORD; echo; export DSPACE_PASSWORD
     python3 scripts/seed_dspace.py --series ofr,gm --count 5
 
 Re-running is safe: items are matched on their GeoInfo URL (dc.identifier.other), so none is
