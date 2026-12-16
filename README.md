@@ -46,6 +46,7 @@ modules/
 envs/prod/
   platform/           GCP resources (state prefix: prod/platform)
   app/                Kubernetes: DSpace backend, UI, Solr, Gateway (state prefix: prod/app)
+    config/           DSpace configuration files mounted into the backend (search facets)
 ui/                   The NMBGMR UI image: dspace-angular theme, config, Cloud Build (ui/README.md)
 scripts/
   build_ui_image.sh   build ui/ in Cloud Build, push to Artifact Registry, print the tag
@@ -161,6 +162,11 @@ to `--max-file-mb` 250) in `ORIGINAL` and GeoInfo's cover in `THUMBNAIL`. Metada
 | `dc.coverage.spatial`, `dcterms.spatial` | counties and quadrangles; the map footprint as WKT |
 | `dc.description`, `.tableofcontents`, `.sponsorship`, `dc.format.extent` | series notes, GIS notes, contents, STATEMAP funding, pages and scale |
 | `dc.rights`, `dc.rights.uri` | In Copyright - Educational Use Permitted (rightsstatements.org), as in Invenio |
+| `nmbgmr.series`, `nmbgmr.county` | series name and counties, for the search facets (Invenio's `nmbgmr:series`, `nmbgmr:counties`). The script creates the `nmbgmr` schema |
+
+A lettered volume gets only its own files: GeoInfo's page for Open-file Report 444H lists
+444A to 444E's files too, and the script drops files named for another letter of the same
+number.
 
 A field missing from the instance's metadata registry is left out with a warning. Not done
 yet, compared with Invenio: the Data Repository datasets as items of their own (they are
@@ -221,6 +227,25 @@ never run it.
 The `dspace-retain` disks survive the destroy; delete them in Compute Engine → Disks when
 you're sure.
 
+## Search facets
+
+The search page offers Invenio's facets first: Series, County, Year and Type, then DSpace's
+Author, Subject, Has files and Access. They are set in
+`envs/prod/app/config/nmbgmr-discovery.xml`, which replaces DSpace's stock
+`defaultConfiguration` (the file says how). Series and County read `nmbgmr.series` and
+`nmbgmr.county`. Items seeded before those fields existed get them with `--update`, which
+also reindexes each item it rewrites:
+
+```bash
+scripts/run_seed_job.sh --update --no-files    # same sample as before; add --count 10000 for all
+```
+
+After changing the facet file, reindex everything (a few minutes for a few thousand items):
+
+```bash
+kubectl -n dspace exec deploy/dspace-backend -c dspace -- /dspace/bin/dspace index-discovery -b
+```
+
 ## Upgrading DSpace
 
 Change `backend_image` and `solr_image` in `envs/prod/app` (variables or tfvars), and
@@ -229,7 +254,9 @@ merge. The backend's init container runs `dspace database migrate` before the ne
 version starts, and Solr copies the new release's core configuration on start. Read the
 [release notes](https://wiki.lyrasis.org/display/DSDOC10x/Upgrading+DSpace) first: some
 upgrades also need a full reindex (`kubectl -n dspace exec deploy/dspace-backend -c dspace --
-/dspace/bin/dspace index-discovery -b`).
+/dspace/bin/dspace index-discovery -b`). Compare `envs/prod/app/config/nmbgmr-discovery.xml`
+with the new release's `defaultConfiguration` in `dspace/config/spring/api/discovery.xml` and
+carry the NMBGMR lines over.
 
 ## Cost
 

@@ -205,6 +205,19 @@ resource "kubernetes_stateful_set_v1" "solr" {
 
 # --------------------------------------------------------------------------------- Backend
 
+# DSpace configuration files kept in this repository (config/), mounted over or next to the
+# image's. nmbgmr-discovery.xml: the search facets (Series, County, Year, Type).
+resource "kubernetes_config_map_v1" "backend_config" {
+  metadata {
+    name      = "dspace-backend-config"
+    namespace = kubernetes_namespace_v1.dspace.metadata[0].name
+    labels    = local.labels
+  }
+  data = {
+    "nmbgmr-discovery.xml" = file("${path.module}/config/nmbgmr-discovery.xml")
+  }
+}
+
 resource "kubernetes_persistent_volume_claim_v1" "assetstore" {
   metadata {
     name      = "dspace-assetstore"
@@ -262,6 +275,8 @@ resource "kubernetes_deployment_v1" "backend" {
         # the DB password changes.
         annotations = {
           "checksum/db-password" = sha256(data.google_secret_manager_secret_version.db_password.secret_data)
+          # Files mounted with sub_path aren't updated in a running pod: restart on a change.
+          "checksum/config" = sha256(jsonencode(kubernetes_config_map_v1.backend_config.data))
         }
       }
 
@@ -356,6 +371,13 @@ resource "kubernetes_deployment_v1" "backend" {
             name       = "assetstore"
             mount_path = "/dspace/assetstore"
           }
+          # The search facets (config/nmbgmr-discovery.xml).
+          volume_mount {
+            name       = "config"
+            mount_path = "/dspace/config/spring/api/nmbgmr-discovery.xml"
+            sub_path   = "nmbgmr-discovery.xml"
+            read_only  = true
+          }
         }
 
         # Scheduled tasks that read or write the assetstore. They can't be CronJobs: the disk
@@ -424,12 +446,25 @@ resource "kubernetes_deployment_v1" "backend" {
             name       = "assetstore"
             mount_path = "/dspace/assetstore"
           }
+          # The search facets: filter-media reindexes the items it changes.
+          volume_mount {
+            name       = "config"
+            mount_path = "/dspace/config/spring/api/nmbgmr-discovery.xml"
+            sub_path   = "nmbgmr-discovery.xml"
+            read_only  = true
+          }
         }
 
         volume {
           name = "assetstore"
           persistent_volume_claim {
             claim_name = kubernetes_persistent_volume_claim_v1.assetstore.metadata[0].name
+          }
+        }
+        volume {
+          name = "config"
+          config_map {
+            name = kubernetes_config_map_v1.backend_config.metadata[0].name
           }
         }
       }
