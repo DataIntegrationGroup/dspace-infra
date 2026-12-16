@@ -78,9 +78,14 @@ variable "backend_java_heap" {
 }
 
 variable "backend_ephemeral_storage" {
-  description = "Container disk for the backend, where uploads are buffered. At least twice the largest upload. Autopilot allows up to 10Gi."
+  description = "Container disk for the backend, where uploads are buffered. At least twice the largest upload. Autopilot allows 10Gi per pod and the jobs container has 1Gi of it, so at most 9Gi."
   type        = string
-  default     = "10Gi"
+  default     = "8Gi"
+
+  validation {
+    condition     = can(regex("^[0-9]+Gi$", var.backend_ephemeral_storage)) && try(tonumber(trimsuffix(var.backend_ephemeral_storage, "Gi")) <= 9, false)
+    error_message = "Use whole Gi, at most 9Gi: Autopilot caps the pod at 10Gi and the jobs container has 1Gi."
+  }
 }
 
 variable "max_upload_size" {

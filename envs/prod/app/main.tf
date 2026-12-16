@@ -8,6 +8,12 @@
 # persistent disk mounted into the backend, so the backend runs as a single replica.
 
 locals {
+  # Autopilot gives every container without an ephemeral-storage request 1Gi, and rejects a
+  # pod whose containers ask for more than 10Gi together. Saying 1Gi explicitly keeps that sum
+  # visible here (the backend's uploads disk plus 1Gi for the jobs container must stay within
+  # 10Gi) and stops every plan from trying to remove the values Autopilot filled in.
+  small_disk = { "ephemeral-storage" = "1Gi" }
+
   url         = "https://${local.platform.hostname}"
   backend_url = "${local.url}/server"
 
@@ -165,8 +171,8 @@ resource "kubernetes_stateful_set_v1" "solr" {
           }
 
           resources {
-            requests = var.solr_resources
-            limits   = var.solr_resources
+            requests = merge(var.solr_resources, local.small_disk)
+            limits   = merge(var.solr_resources, local.small_disk)
           }
 
           readiness_probe {
@@ -311,8 +317,8 @@ resource "kubernetes_deployment_v1" "backend" {
           }
 
           resources {
-            requests = var.backend_resources
-            limits   = var.backend_resources
+            requests = merge(var.backend_resources, local.small_disk)
+            limits   = merge(var.backend_resources, local.small_disk)
           }
 
           volume_mount {
@@ -490,8 +496,8 @@ resource "kubernetes_deployment_v1" "backend" {
           }
 
           resources {
-            requests = var.jobs_resources
-            limits   = var.jobs_resources
+            requests = merge(var.jobs_resources, local.small_disk)
+            limits   = merge(var.jobs_resources, local.small_disk)
           }
 
           volume_mount {
@@ -624,8 +630,8 @@ resource "kubernetes_deployment_v1" "frontend" {
           }
 
           resources {
-            requests = var.frontend_resources
-            limits   = var.frontend_resources
+            requests = merge(var.frontend_resources, local.small_disk)
+            limits   = merge(var.frontend_resources, local.small_disk)
           }
 
           readiness_probe {
@@ -700,8 +706,8 @@ resource "kubernetes_cron_job_v1" "oai_import" {
               }
 
               resources {
-                requests = var.backend_resources
-                limits   = var.backend_resources
+                requests = merge(var.backend_resources, local.small_disk)
+                limits   = merge(var.backend_resources, local.small_disk)
               }
             }
           }
