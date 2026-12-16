@@ -8,6 +8,9 @@
   "home.recent-submissions.head": "Recently added",
   "home.search-form.placeholder": "Search publications, authors, places…",
 
+  // Authentik login through DSpace's OIDC plugin (as Invenio: "your Bureau account")
+  "login.form.oidc": "Log in with your Bureau account",
+
   // Search facets the backend adds (envs/prod/app/config/nmbgmr-discovery.xml): the GeoInfo
   // series (nmbgmr.series) and county (nmbgmr.county). Upstream has no labels for them.
   "search.filters.applied.f.series": "Series",
