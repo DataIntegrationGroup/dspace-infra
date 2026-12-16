@@ -27,7 +27,7 @@ locals {
 
   # dspace.cfg settings as environment variables: "." is __P__ and "-" is __D__
   # (https://github.com/DSpace/DSpace/blob/main/dspace/config/config-definition.xml).
-  backend_env = {
+  backend_env = merge(local.auth_env, {
     dspace__P__dir                    = "/dspace"
     dspace__P__name                   = var.site_name
     dspace__P__server__P__url         = local.backend_url
@@ -48,7 +48,7 @@ locals {
     SPRING_SERVLET_MULTIPART_MAXREQUESTSIZE = var.max_request_size
     # The image starts with "java -jar", which reads JDK_JAVA_OPTIONS (not JAVA_OPTS).
     JDK_JAVA_OPTIONS = "-Xmx${var.backend_java_heap}"
-  }
+  })
 }
 
 resource "kubernetes_namespace_v1" "dspace" {
@@ -275,6 +275,7 @@ resource "kubernetes_deployment_v1" "backend" {
         # the DB password changes.
         annotations = {
           "checksum/db-password" = sha256(data.google_secret_manager_secret_version.db_password.secret_data)
+          "checksum/authentik"   = sha256(join("", data.google_secret_manager_secret_version.authentik_client_secret[*].secret_data))
           # Files mounted with sub_path aren't updated in a running pod: restart on a change.
           "checksum/config" = sha256(jsonencode(kubernetes_config_map_v1.backend_config.data))
         }
@@ -333,6 +334,20 @@ resource "kubernetes_deployment_v1" "backend" {
               secret_key_ref {
                 name = kubernetes_secret_v1.db.metadata[0].name
                 key  = "password"
+              }
+            }
+          }
+
+          # The Authentik client secret (authentik.tf), when the login is on.
+          dynamic "env" {
+            for_each = kubernetes_secret_v1.authentik
+            content {
+              name = "authentication__D__oidc__P__client__D__secret"
+              value_from {
+                secret_key_ref {
+                  name = env.value.metadata[0].name
+                  key  = "client_secret"
+                }
               }
             }
           }

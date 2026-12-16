@@ -153,3 +153,27 @@ variable "jobs_java_heap" {
   type        = string
   default     = "768m"
 }
+
+variable "authentik_issuer" {
+  description = "\"Log in with Authentik\": the Authentik OAuth2/OpenID provider's issuer, https://<host>/application/o/<slug>/. Empty turns the Authentik login off (authentik.tf)."
+  type        = string
+  default     = ""
+}
+
+variable "authentik_client_id" {
+  description = "Client ID of the Authentik OAuth2/OpenID provider (confidential client, redirect URI https://<hostname>/server/api/authn/oidc)."
+  type        = string
+  default     = ""
+}
+
+variable "authentik_client_secret_id" {
+  description = "Secret Manager secret holding the provider's client secret (created with gcloud, see authentik.tf). Not invenio-infra's: DSpace is a separate Authentik application."
+  type        = string
+  default     = "dspace-authentik-client-secret"
+}
+
+variable "authentik_local_login" {
+  description = "Keep the e-mail/password login next to Authentik. false (default): Authentik only, no password reset. true is the way back in if Authentik is down or misconfigured."
+  type        = bool
+  default     = false
+}

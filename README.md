@@ -21,7 +21,8 @@ InvenioRDM site (`ui/`).
 | PostgreSQL | Cloud SQL for PostgreSQL 16, private IP, point-in-time recovery |
 | Uploaded files (assetstore) | Persistent disk (`pd-balanced`, 250 GiB by default) mounted in the backend |
 | HTTPS | GKE Gateway → global external Application LB, Certificate Manager managed cert, static IP |
-| Secrets | Secret Manager (DB password) → Kubernetes Secret |
+| Secrets | Secret Manager (DB password, Authentik client secret) → Kubernetes Secret |
+| Login | E-mail and password, or Authentik through DSpace's OpenID Connect plugin (`docs/authentik-login.md`). No self sign-up |
 | Egress | Cloud NAT |
 
 One hostname serves everything: `/server` goes to the REST API, every other path to the UI.
@@ -57,6 +58,7 @@ scripts/
   run_seed_job.sh     run seed_dspace.py in the cluster as a Kubernetes Job
   tests/              unit tests for the importer (fake DSpace REST API)
 docs/ci.md            CI/CD: workflows, GitHub and GCP setup
+docs/authentik-login.md  Log in with Authentik (OpenID Connect)
 ```
 
 The platform and app stacks are separate because the Kubernetes provider needs a running
@@ -274,7 +276,6 @@ billing report after the first month.
   registration and submission notices aren't delivered. Set `mail.server` and friends
   (credentials through Secret Manager) once there's a relay to use.
 - Subscription e-mails (`dspace subscription-send`), which need outgoing mail first.
-- Login through Authentik (DSpace supports OpenID Connect).
 - DOI registration with DataCite (DSpace has a DataCite DOI provider).
 - Bot defense: Cloud Armor, rate limits and budget alerts, as in section 9 of the invenio-infra
   white paper. Needed before the site is public.
